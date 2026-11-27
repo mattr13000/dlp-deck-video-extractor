@@ -1,0 +1,143 @@
+{
+  "_comment": "Install commands offered by the app. Only these commands can be run from the UI, and only after the user confirms. 'needs' = binaries required for the option to be offered. 'copy' = version to paste in a terminal.",
+  "tools": {
+    "ffmpeg": {
+      "name": "ffmpeg",
+      "why": {
+        "en": "HD audio + video merging, MP3/FLAC… conversion, cover art.",
+        "fr": "Fusion audio + vidéo en HD, conversion MP3/FLAC…, pochettes."
+      },
+      "manual": "https://ffmpeg.org/download.html",
+      "options": {
+        "windows": [
+          {
+            "manager": "winget",
+            "needs": ["winget"],
+            "cmd": ["winget", "install", "--id", "Gyan.FFmpeg", "-e", "--source", "winget", "--accept-source-agreements", "--accept-package-agreements"],
+            "copy": "winget install --id Gyan.FFmpeg -e"
+          },
+          {
+            "manager": "scoop",
+            "needs": ["scoop"],
+            "cmd": ["scoop", "install", "ffmpeg"],
+            "copy": "scoop install ffmpeg"
+          },
+          {
+            "manager": "choco",
+            "needs": ["choco"],
+            "cmd": ["choco", "install", "ffmpeg", "-y"],
+            "copy": "choco install ffmpeg -y",
+            "note": {
+              "en": "Chocolatey often needs an administrator terminal.",
+              "fr": "Chocolatey demande souvent un terminal administrateur."
+            }
+          }
+        ],
+        "darwin": [
+          {
+            "manager": "brew",
+            "needs": ["brew"],
+            "cmd": ["brew", "install", "ffmpeg"],
+            "copy": "brew install ffmpeg"
+          }
+        ],
+        "linux": [
+          {
+            "manager": "apt",
+            "needs": ["apt-get", "pkexec"],
+            "cmd": ["pkexec", "apt-get", "install", "-y", "ffmpeg"],
+            "copy": "sudo apt install ffmpeg",
+            "note": {
+              "en": "A system window will ask for your password.",
+              "fr": "Une fenêtre système va demander ton mot de passe."
+            }
+          },
+          {
+            "manager": "dnf",
+            "needs": ["dnf", "pkexec"],
+            "cmd": ["pkexec", "dnf", "install", "-y", "ffmpeg"],
+            "copy": "sudo dnf install ffmpeg",
+            "note": {
+              "en": "A system window will ask for your password. On Fedora, the full ffmpeg comes from RPM Fusion.",
+              "fr": "Une fenêtre système va demander ton mot de passe. Sur Fedora, ffmpeg complet vient de RPM Fusion."
+            }
+          },
+          {
+            "manager": "pacman",
+            "needs": ["pacman", "pkexec"],
+            "cmd": ["pkexec", "pacman", "-S", "--noconfirm", "--needed", "ffmpeg"],
+            "copy": "sudo pacman -S ffmpeg",
+            "note": {
+              "en": "A system window will ask for your password.",
+              "fr": "Une fenêtre système va demander ton mot de passe."
+            }
+          },
+          {
+            "manager": "zypper",
+            "needs": ["zypper", "pkexec"],
+            "cmd": ["pkexec", "zypper", "--non-interactive", "install", "ffmpeg"],
+            "copy": "sudo zypper install ffmpeg",
+            "note": {
+              "en": "A system window will ask for your password.",
+              "fr": "Une fenêtre système va demander ton mot de passe."
+            }
+          }
+        ]
+      }
+    },
+    "deno": {
+      "name": "Deno",
+      "why": {
+        "en": "JavaScript runtime required by yt-dlp for YouTube (Node 22+ works too).",
+        "fr": "Runtime JavaScript requis par yt-dlp pour YouTube (Node 22+ marche aussi)."
+      },
+      "manual": "https://docs.deno.com/runtime/getting_started/installation/",
+      "options": {
+        "windows": [
+          {
+            "manager": "winget",
+            "needs": ["winget"],
+            "cmd": ["winget", "install", "--id", "DenoLand.Deno", "-e", "--source", "winget", "--accept-source-agreements", "--accept-package-agreements"],
+            "copy": "winget install --id DenoLand.Deno -e"
+          },
+          {
+            "manager": "scoop",
+            "needs": ["scoop"],
+            "cmd": ["scoop", "install", "deno"],
+            "copy": "scoop install deno"
+          }
+        ],
+        "darwin": [
+          {
+            "manager": "brew",
+            "needs": ["brew"],
+            "cmd": ["brew", "install", "deno"],
+            "copy": "brew install deno"
+          },
+          {
+            "manager": "install script",
+            "needs": ["curl", "unzip"],
+            "cmd": ["sh", "-c", "curl -fsSL https://deno.land/install.sh | sh"],
+            "copy": "curl -fsSL https://deno.land/install.sh | sh",
+            "note": {
+              "en": "Installs Deno in ~/.deno, no admin rights needed.",
+              "fr": "Installe Deno dans ~/.deno, sans droits admin."
+            }
+          }
+        ],
+        "linux": [
+          {
+            "manager": "install script",
+            "needs": ["curl", "unzip"],
+            "cmd": ["sh", "-c", "curl -fsSL https://deno.land/install.sh | sh"],
+            "copy": "curl -fsSL https://deno.land/install.sh | sh",
+            "note": {
+              "en": "Installs Deno in ~/.deno, no admin rights needed.",
+              "fr": "Installe Deno dans ~/.deno, sans droits admin."
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dlp-deck</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314161c'/><path d='M16 7v12m0 0-5-5m5 5 5-5M9 24h14' stroke='%237cf2c4' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+  :root {
+    --bg: #0e1014; --panel: #161920; --panel-2: #1c2029; --line: #272c37;
+    --text: #e8eaf0; --muted: #8b92a3; --accent: #7cf2c4; --accent-ink: #062a1d;
+    --warn: #ffcf6e; --err: #ff7a85; --info: #8ab4ff;
+    --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  header h1 svg { width: 28px; height: 28px; }
+  header h1 .tagline { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--panel-2);
+    border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); }
+  .chip.ok { color: var(--accent); border-color: #2c5a49; }
+  .chip.bad { color: var(--err); border-color: #5a2c33; }
+
+  .langs { display: inline-flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .langs button { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; cursor: pointer;
+    padding: 3px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); opacity: .6; }
+  .langs button.on { background: var(--panel-2); color: var(--text); opacity: 1; }
+  .langs svg { width: 18px; height: 12px; border-radius: 2px; display: block; }
+
+  .banner { display: flex; gap: 12px; align-items: center; border: 1px solid #5a4a24; background: #221d10; color: var(--warn);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+  .banner span { flex: 1; }
+  .banner .btn { color: var(--text); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .panel + .panel { margin-top: 16px; }
+  h3 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; outline: none; font-family: var(--mono); font-size: 14px; }
+  textarea:focus, input[type=text]:focus, select:focus { border-color: var(--accent); }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row.top { margin-top: 12px; }
+  .spacer { flex: 1; }
+
+  a.btn { text-decoration: none; color: var(--text); display: inline-block; }
+  .btn { border: 1px solid var(--line); background: var(--panel-2); padding: 9px 16px; border-radius: 10px;
+    cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; }
+  .btn:hover { border-color: #3a4150; background: #232835; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select, input[type=text] { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+  label.check { display: flex; gap: 7px; align-items: center; font-size: 14px; cursor: pointer; user-select: none; }
+  label.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .opts { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  .preview { display: none; gap: 14px; margin-top: 14px; padding: 12px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; align-items: center; }
+  .preview.show { display: flex; }
+  .preview img { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; background: var(--panel-2); flex: none; }
+  .preview .meta { min-width: 0; }
+  .preview .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .preview .s { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .name-field { margin-top: 12px; }
+  .namebox { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .namebox:focus-within { border-color: var(--accent); }
+  .namebox input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; font-family: var(--mono); font-size: 14px; color: var(--text); padding: 8px 10px; }
+  .namebox .ext { font-family: var(--mono); font-size: 14px; color: var(--muted); padding-right: 6px; }
+  .namebox .btn { border: 0; margin-right: 3px; }
+
+  .tabs { display: flex; gap: 4px; margin: 22px 0 10px; }
+  .tabs button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .tabs button.on { color: var(--text); background: var(--panel); }
+  .tabs .count { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; font-size: 14px; }
+  .job { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .job .head { display: flex; gap: 10px; align-items: center; }
+  .job .title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 2px 7px; border-radius: 6px;
+    background: var(--panel-2); color: var(--muted); font-weight: 700; flex: none; }
+  .badge.done { color: var(--accent); } .badge.error { color: var(--err); }
+  .badge.downloading, .badge.processing, .badge.starting { color: var(--info); }
+  .bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
+  .bar.indet > i { width: 30% !important; animation: slide 1.2s infinite ease-in-out; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .job .sub { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-family: var(--mono); flex-wrap: wrap; }
+  .err { color: var(--err); font-size: 13px; margin-top: 6px; word-break: break-word; }
+  .files { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .file { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--mono); }
+  details.log { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  details.log pre { white-space: pre-wrap; font-family: var(--mono); margin: 6px 0 0; max-height: 160px; overflow: auto; }
+
+  .settings input[type=text] { flex: 1; min-width: 240px; font-family: var(--mono); font-size: 13px; }
+  .settings .row + .row { margin-top: 10px; }
+  pre.out { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre-wrap; margin: 10px 0 0; }
+  .dep { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .dep:first-of-type { border-top: 0; }
+  .dep .st { font-family: var(--mono); font-size: 12px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dep .ok { color: var(--accent); } .dep .ko { color: var(--err); }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; width: min(860px, 94vw); }
+  dialog.narrow { width: min(620px, 94vw); }
+  dialog::backdrop { background: #000a; }
+  dialog video { width: 100%; max-height: 70vh; border-radius: 8px; background: #000; }
+  dialog audio { width: 100%; }
+  dialog .row { margin-bottom: 10px; }
+  dialog form, .dlg { display: flex; flex-direction: column; gap: 12px; }
+  dialog .row:last-child { margin-bottom: 0; }
+  pre.cmd { font-family: var(--mono); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; margin: 0; white-space: pre-wrap; word-break: break-all; }
+  pre.logbox { font-family: var(--mono); font-size: 12px; color: var(--muted); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 12px; margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+  .opt-list { display: flex; flex-direction: column; gap: 6px; }
+  .success { color: var(--accent); font-weight: 600; }
+
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; transition: .25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .toast.err { border-color: #5a2c33; color: var(--err); }
+  kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>
+      <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1c2029"/><path d="M16 7v12m0 0-5-5m5 5 5-5M9 24h14" stroke="#7cf2c4" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      dlp-deck <span class="tagline" data-i18n="tagline"></span>
+    </h1>
+    <div class="chips">
+      <span id="chips" class="chips"></span>
+      <div class="langs" role="group" aria-label="Language">
+        <button data-lang="en" title="English">
+          <svg viewBox="0 0 60 30"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>EN</button>
+        <button data-lang="fr" title="Français">
+          <svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>FR</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="banners"></div>
+
+  <section class="panel">
+    <textarea id="urls" data-i18n-placeholder="urls_placeholder" spellcheck="false"></textarea>
+
+    <div class="preview" id="preview">
+      <img id="pv-img" alt="">
+      <div class="meta">
+        <div class="t" id="pv-title"></div>
+        <div class="s" id="pv-sub"></div>
+      </div>
+    </div>
+
+    <label class="field name-field" id="name-field" hidden><span data-i18n="filename_label"></span>
+      <div class="namebox">
+        <input type="text" id="filename" spellcheck="false" autocomplete="off">
+        <span class="ext" id="ext-hint">.mp4</span>
+        <button type="button" class="btn small ghost" id="btn-reset-name" data-i18n-title="filename_reset">↺</button>
+      </div>
+    </label>
+
+    <div class="opts">
+      <div class="seg" id="mode">
+        <button data-v="video" class="on" data-i18n="video"></button>
+        <button data-v="audio" data-i18n="audio"></button>
+      </div>
+
+      <label class="field vid"><span data-i18n="quality"></span>
+        <select id="quality">
+          <option value="best" data-i18n="best_available"></option><option value="2160">2160p (4K)</option>
+          <option value="1440">1440p</option><option value="1080">1080p</option>
+          <option value="720">720p</option><option value="480">480p</option><option value="360">360p</option>
+        </select>
+      </label>
+      <label class="field vid"><span data-i18n="format"></span>
+        <select id="container">
+          <option value="mp4" data-i18n="mp4_label"></option>
+          <option value="mkv">MKV</option><option value="webm">WebM</option>
+        </select>
+      </label>
+
+      <label class="field aud" hidden><span data-i18n="format"></span>
+        <select id="audio_format">
+          <option value="mp3">MP3</option><option value="m4a">M4A (AAC)</option>
+          <option value="opus">Opus</option><option value="flac">FLAC</option>
+          <option value="wav">WAV</option><option value="best" data-i18n="original_format"></option>
+        </select>
+      </label>
+      <label class="field aud" hidden><span data-i18n="quality"></span>
+        <select id="audio_quality">
+          <option value="0" data-i18n="best_vbr"></option><option value="320">320 kb/s</option>
+          <option value="256">256 kb/s</option><option value="192">192 kb/s</option><option value="128">128 kb/s</option>
+        </select>
+      </label>
+
+      <label class="check"><input type="checkbox" id="playlist"> <span data-i18n="whole_playlist"></span></label>
+      <label class="check"><input type="checkbox" id="embed_thumbnail" checked> <span data-i18n="embed_cover"></span></label>
+    </div>
+
+    <div class="row top">
+      <span class="hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> <span data-i18n="to_start"></span></span>
+      <div class="spacer"></div>
+      <button class="btn" id="btn-probe" data-i18n="analyze"></button>
+      <button class="btn primary" id="btn-dl" data-i18n="download"></button>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="queue" class="on"><span data-i18n="tab_queue"></span><span class="count" id="c-queue"></span></button>
+    <button data-tab="history"><span data-i18n="tab_history"></span><span class="count" id="c-history"></span></button>
+    <button data-tab="settings" data-i18n="tab_settings"></button>
+  </nav>
+
+  <section id="tab-queue">
+    <div class="row" style="margin-bottom:10px"><div class="spacer"></div>
+      <button class="btn small ghost" id="btn-clear" data-i18n="clear_finished"></button></div>
+    <div class="list" id="queue"></div>
+  </section>
+
+  <section id="tab-history" hidden>
+    <div class="row" style="margin-bottom:10px"><div class="spacer"></div>
+      <button class="btn small ghost" id="btn-hclear" data-i18n="clear_history"></button></div>
+    <div class="list" id="history"></div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div class="panel settings">
+      <h3 data-i18n="output_folder"></h3>
+      <div class="row"><input type="text" id="outdir" spellcheck="false"></div>
+      <div class="row">
+        <button class="btn" id="btn-save-dir" data-i18n="save"></button>
+        <button class="btn" id="btn-open-dir" data-i18n="open_folder"></button>
+      </div>
+    </div>
+    <div class="panel settings">
+      <h3 data-i18n="dependencies"></h3>
+      <div id="deps"></div>
+    </div>
+    <div class="panel settings">
+      <h3>yt-dlp</h3>
+      <div class="row">
+        <span class="hint" style="flex:1" data-i18n="update_hint"></span>
+        <button class="btn" id="btn-update" data-i18n="update_ytdlp"></button>
+      </div>
+      <pre class="out" id="update-out"></pre>
+    </div>
+  </section>
+</div>
+
+<dialog id="player">
+  <div class="row"><strong id="pl-title" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <button class="btn small" id="pl-close" data-i18n="close"></button></div>
+  <div id="pl-body"></div>
+</dialog>
+
+<dialog id="renamer" class="narrow">
+  <form id="rename-form">
+    <strong data-i18n="rename"></strong>
+    <div class="namebox"><input type="text" id="rn-input" spellcheck="false" autocomplete="off"><span class="ext" id="rn-ext"></span></div>
+    <div class="row"><div class="spacer"></div>
+      <button type="button" class="btn" id="rn-cancel" data-i18n="cancel"></button>
+      <button type="submit" class="btn primary" data-i18n="rename"></button></div>
+  </form>
+</dialog>
+
+<dialog id="installer" class="narrow"><div class="dlg" id="in-body"></div></dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ───────────── strings ─────────────
+const I18N = {
+  en: {
+    tagline: "video extractor", urls_placeholder: "Paste one or more links (one per line)…",
+    filename_label: "File name (suggested, editable)", filename_reset: "Back to the suggested name",
+    video: "Video", audio: "Audio", quality: "Quality", format: "Format",
+    best_available: "Best available", mp4_label: "MP4 (plays everywhere)", original_format: "Original (no conversion)",
+    best_vbr: "Best (VBR)", whole_playlist: "Whole playlist", embed_cover: "Cover / thumbnail",
+    to_start: "to start", analyze: "Analyze", analyzing: "Analyzing…", download: "Download",
+    tab_queue: "Queue", tab_history: "History", tab_settings: "Settings",
+    clear_finished: "Clear finished", clear_history: "Clear history",
+    clear_history_confirm: "Clear the history? (files stay on disk)",
+    output_folder: "Output folder", save: "Save", open_folder: "Open folder", folder_saved: "Folder saved",
+    dependencies: "Dependencies", update_ytdlp: "Update yt-dlp", updating: "Updating…",
+    update_hint: "Sites change their code often: if one stops working, update yt-dlp, then restart the tool.",
+    update_restart: "→ Restart the tool to load the new version.",
+    close: "Close", cancel: "Cancel", rename: "Rename", renamed: "Renamed",
+    play: "▶ Play", save_file: "Save", show: "Show", deleted: "deleted", paste_again: "Paste again",
+    empty_queue: "Nothing running. Paste a link above.", empty_history: "History is empty.",
+    paste_first: "Paste a link first", no_valid_link: "No valid link (http/https)",
+    started: n => `${n} download${n > 1 ? "s" : ""} started`, dupes: n => ` (${n} duplicate${n > 1 ? "s" : ""} skipped)`,
+    playlist_items: n => `Playlist · ${n} items`, max_res: h => `max ${h}p`,
+    left: "left", log: "Log", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `video ${q} ${c}`, max: "max",
+    status: { queued: "queued", starting: "starting", downloading: "downloading", processing: "processing",
+              done: "done", error: "error", cancelled: "cancelled" },
+    stage: { merge: "Merging audio + video", convert: "Converting audio", metadata: "Metadata", cover: "Cover art", thumbnail: "Thumbnail" },
+    job_error: { no_file: "No file was produced.", partial_fail: "Some items failed (see the log)." },
+    // dependencies
+    ffmpeg_missing: "ffmpeg is missing: no HD merging, no MP3 conversion.",
+    js_missing: "No JavaScript runtime (Deno or Node 22+): YouTube will be missing formats.",
+    ejs_missing: "The yt-dlp-ejs module is missing: use \"Update yt-dlp\" in Settings.",
+    install: "Install…", installed: "installed", not_installed: "not installed",
+    install_title: name => `Install ${name}`, installing: name => `Installing ${name}…`,
+    detected_os: os => `Detected system: ${os}`, will_run: "This command will run on your computer:",
+    choose_method: "Install method:", copy: "Copy", copied: "Copied", run_install: "Install",
+    no_manager: "No compatible package manager found on this computer. Run one of these commands in a terminal, or install it manually:",
+    manual_link: "Manual install guide", missing_bins: b => `missing: ${b}`,
+    bg_note: "You can close this window, the installation keeps running.",
+    install_ok: name => `✓ ${name} is installed`, install_failed: "Installation failed.",
+    install_fallback: "You can run this command yourself in a terminal:", retry: "Retry", other_method: "Other method",
+    setup_error: { exit_code: c => `The command ended with code ${c}.`, cmd_not_found: c => `Command not found: ${c}`,
+                   not_in_path: "Installed, but not found in PATH. Restart dlp-deck or open a new terminal.",
+                   timeout: "Installation took too long (15 min) and was stopped." },
+  },
+  fr: {
+    tagline: "extracteur vidéo", urls_placeholder: "Colle un ou plusieurs liens (un par ligne)…",
+    filename_label: "Nom du fichier (proposé, modifiable)", filename_reset: "Revenir au nom proposé",
+    video: "Vidéo", audio: "Audio", quality: "Qualité", format: "Format",
+    best_available: "Max dispo", mp4_label: "MP4 (compatible partout)", original_format: "Original (sans conversion)",
+    best_vbr: "Meilleure (VBR)", whole_playlist: "Playlist entière", embed_cover: "Pochette / miniature",
+    to_start: "pour lancer", analyze: "Analyser", analyzing: "Analyse…", download: "Télécharger",
+    tab_queue: "File", tab_history: "Historique", tab_settings: "Réglages",
+    clear_finished: "Nettoyer les terminés", clear_history: "Vider l'historique",
+    clear_history_confirm: "Vider l'historique ? (les fichiers restent sur le disque)",
+    output_folder: "Dossier de sortie", save: "Enregistrer", open_folder: "Ouvrir le dossier", folder_saved: "Dossier enregistré",
+    dependencies: "Dépendances", update_ytdlp: "Mettre à jour yt-dlp", updating: "Mise à jour…",
+    update_hint: "Les sites changent souvent leur code : si l'un d'eux ne marche plus, mets à jour yt-dlp puis relance l'outil.",
+    update_restart: "→ Relance l'outil pour charger la nouvelle version.",
+    close: "Fermer", cancel: "Annuler", rename: "Renommer", renamed: "Renommé",
+    play: "▶ Lire", save_file: "Enregistrer", show: "Afficher", deleted: "supprimé", paste_again: "Re-coller",
+    empty_queue: "Rien en cours. Colle un lien au-dessus.", empty_history: "Historique vide.",
+    paste_first: "Colle un lien d'abord", no_valid_link: "Aucun lien valide (http/https)",
+    started: n => `${n} téléchargement${n > 1 ? "s" : ""} lancé${n > 1 ? "s" : ""}`, dupes: n => ` (${n} doublon${n > 1 ? "s" : ""} ignoré${n > 1 ? "s" : ""})`,
+    playlist_items: n => `Playlist · ${n} éléments`, max_res: h => `max ${h}p`,
+    left: "restant", log: "Journal", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `vidéo ${q} ${c}`, max: "max",
+    status: { queued: "en attente", starting: "démarrage", downloading: "téléchargement", processing: "traitement",
+              done: "terminé", error: "erreur", cancelled: "annulé" },
+    stage: { merge: "Fusion audio + vidéo", convert: "Conversion audio", metadata: "Métadonnées", cover: "Pochette", thumbnail: "Miniature" },
+    job_error: { no_file: "Aucun fichier produit.", partial_fail: "Certains éléments ont échoué (voir le journal)." },
+    ffmpeg_missing: "ffmpeg est absent : pas de fusion HD, pas de conversion MP3.",
+    js_missing: "Aucun runtime JavaScript (Deno ou Node 22+) : il manquera des formats sur YouTube.",
+    ejs_missing: "Le module yt-dlp-ejs est absent : utilise « Mettre à jour yt-dlp » dans les réglages.",
+    install: "Installer…", installed: "installé", not_installed: "absent",
+    install_title: name => `Installer ${name}`, installing: name => `Installation de ${name}…`,
+    detected_os: os => `Système détecté : ${os}`, will_run: "Cette commande va être lancée sur ton ordinateur :",
+    choose_method: "Méthode d'installation :", copy: "Copier", copied: "Copié", run_install: "Installer",
+    no_manager: "Aucun gestionnaire de paquets compatible trouvé sur cet ordinateur. Lance une de ces commandes dans un terminal, ou installe-le à la main :",
+    manual_link: "Guide d'installation manuelle", missing_bins: b => `manque : ${b}`,
+    bg_note: "Tu peux fermer cette fenêtre, l'installation continue.",
+    install_ok: name => `✓ ${name} est installé`, install_failed: "L'installation a échoué.",
+    install_fallback: "Tu peux lancer cette commande toi-même dans un terminal :", retry: "Réessayer", other_method: "Autre méthode",
+    setup_error: { exit_code: c => `La commande s'est terminée avec le code ${c}.`, cmd_not_found: c => `Commande introuvable : ${c}`,
+                   not_in_path: "Installé, mais introuvable dans le PATH. Relance dlp-deck ou ouvre un nouveau terminal.",
+                   timeout: "Installation trop longue (15 min), interrompue." },
+  },
+};
+const OS_LABEL = { windows: "Windows", darwin: "macOS", linux: "Linux" };
+const LANG_KEY = "dlp-deck.lang";
+let lang = "en";
+
+function t(key, ...args) {
+  const v = key.split(".").reduce((o, k) => o?.[k], I18N[lang]) ?? key.split(".").reduce((o, k) => o?.[k], I18N.en) ?? key;
+  return typeof v === "function" ? v(...args) : v;
+}
+const loc = v => (v && typeof v === "object") ? (v[lang] ?? v.en ?? "") : (v ?? "");   // {en, fr} values from installers.json
+
+function storedLang() { try { return localStorage.getItem(LANG_KEY); } catch { return null; } }
+function pickLang(osLang) {
+  const cand = [storedLang(), osLang, ...(navigator.languages || [navigator.language])];
+  for (const c of cand) { const l = (c || "").slice(0, 2).toLowerCase(); if (I18N[l]) return l; }
+  return "en";
+}
+function setLang(l, persist = false) {
+  lang = I18N[l] ? l : "en";
+  if (persist) { try { localStorage.setItem(LANG_KEY, lang); } catch {} }
+  document.documentElement.lang = lang;
+  $$("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  $$("[data-i18n-placeholder]").forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
+  $$("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
+  $$(".langs button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  lastJobsJson = lastHistJson = "";
+  renderBanners(); renderDeps(); pollJobs(); refreshHistory();
+  if ($("#installer").open) renderInstall();
+  if (lastProbe) showProbe(lastProbe.info);
+}
+
+// ───────────── helpers ─────────────
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const PREFS_KEY = "dlp-deck.prefs";
+const AUDIO_EXT = /\.(mp3|m4a|opus|ogg|flac|wav|aac|webm)$/i;
+const VIDEO_EXT = /\.(mp4|mkv|webm|mov)$/i;
+let mode = "video", status = {}, setup = null, lastJobsJson = "", lastHistJson = "", lastProbe = null;
+
+async function api(path, body) {
+  const opts = { headers: { "X-Lang": lang } };
+  if (body !== undefined) Object.assign(opts, { method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "X-Lang": lang } });
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+
+function toast(text, isErr = false) {
+  const el = $("#toast");
+  el.textContent = text; el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(el._h); el._h = setTimeout(() => el.className = "toast", 3200);
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtBytes = b => !b ? "" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
+const fmtTime = s => { if (s == null) return ""; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const baseName = p => p.split(/[\\/]/).pop();
+const fileUrl = (p, dl) => `/file?path=${encodeURIComponent(p)}${dl ? "&dl=1" : ""}`;
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast(t("copied")); }
+  catch { prompt("", text); }
+}
+
+// ───────────── preferences ─────────────
+function savePrefs() {
+  const prefs = { mode };
+  for (const id of ["quality", "container", "audio_format", "audio_quality"]) prefs[id] = $("#" + id).value;
+  prefs.embed_thumbnail = $("#embed_thumbnail").checked;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+}
+function loadPrefs() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch {}
+  for (const id of ["quality", "container", "audio_format", "audio_quality"]) if (p[id]) $("#" + id).value = p[id];
+  if (typeof p.embed_thumbnail === "boolean") $("#embed_thumbnail").checked = p.embed_thumbnail;
+  setMode(p.mode || "video");
+}
+function setMode(m) {
+  mode = m;
+  $$("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
+  $$(".vid").forEach(e => e.hidden = m !== "video");
+  $$(".aud").forEach(e => e.hidden = m !== "audio");
+}
+
+// ───────────── status & dependencies ─────────────
+async function refreshStatus() {
+  try { [status, setup] = await Promise.all([api("/api/status"), api("/api/setup")]); } catch { return; }
+  const js = Object.keys(status.js_runtimes || {});
+  $("#chips").innerHTML = [
+    `<span class="chip">yt-dlp ${esc(status.ytdlp)}</span>`,
+    `<span class="chip ${status.ffmpeg ? "ok" : "bad"}">ffmpeg ${status.ffmpeg ? "✓" : "✗"}</span>`,
+    `<span class="chip ${js.length ? "ok" : "bad"}">JS ${js.length ? esc(js.join(", ")) : "✗"}</span>`,
+  ].join("");
+  if (document.activeElement !== $("#outdir")) $("#outdir").value = status.output_dir || "";
+  renderBanners(); renderDeps();
+}
+
+function renderBanners() {
+  if (!status.ytdlp) return;
+  const b = [];
+  if (!status.ffmpeg) b.push([t("ffmpeg_missing"), "ffmpeg"]);
+  if (!Object.keys(status.js_runtimes || {}).length) b.push([t("js_missing"), "deno"]);
+  else if (!status.ejs) b.push([t("ejs_missing"), null]);
+  $("#banners").innerHTML = b.map(([text, tool]) => `<div class="banner"><span>⚠ ${esc(text)}</span>
+    ${tool ? `<button class="btn small" data-install="${tool}">${esc(t("install"))}</button>` : ""}</div>`).join("");
+}
+
+function renderDeps() {
+  if (!setup) return;
+  $("#deps").innerHTML = setup.tools.map(tool => `<div class="dep">
+    <strong>${esc(tool.name)}</strong>
+    <span class="st">${tool.installed ? `<span class="ok">✓ ${esc(t("installed"))}</span> · ${esc(tool.installed)}` : `<span class="ko">✗ ${esc(t("not_installed"))}</span> · ${esc(loc(tool.why))}`}</span>
+    ${tool.installed ? "" : `<button class="btn small" data-install="${esc(tool.id)}">${esc(t("install"))}</button>`}
+  </div>`).join("");
+}
+
+// ───────────── installer dialog ─────────────
+let inTool = null, inOption = null, inPoll = null, inChoose = true;  // inChoose: show the method picker, not a past result
+
+async function openInstall(id) {
+  inTool = id; inOption = null; inChoose = true;
+  await refreshSetup();
+  const tool = setup?.tools.find(x => x.id === id);
+  if (!tool) return;
+  const first = tool.options.find(o => o.available);
+  inOption = first ? first.index : null;
+  renderInstall();
+  $("#installer").showModal();
+  pollInstall();
+}
+async function refreshSetup() { try { setup = await api("/api/setup"); } catch {} }
+
+function renderInstall() {
+  const tool = setup?.tools.find(x => x.id === inTool);
+  if (!tool) return;
+  const job = tool.job, opts = tool.options, chosen = opts.find(o => o.index === inOption);
+  const manual = tool.manual ? `<a class="btn small ghost" href="${esc(tool.manual)}" target="_blank" rel="noopener">${esc(t("manual_link"))} ↗</a>` : "";
+  const logBox = job?.log?.length ? `<pre class="logbox" id="in-log">${esc(job.log.join("\n"))}</pre>` : "";
+  let html = "";
+
+  if (job?.status === "running") {
+    inChoose = false;
+    html = `<strong>${esc(t("installing", tool.name))}</strong>
+      <pre class="cmd">${esc(job.command)}</pre>
+      <div class="bar indet"><i></i></div>${logBox}
+      <span class="hint">${esc(t("bg_note"))}</span>
+      <div class="row"><div class="spacer"></div><button class="btn" data-in="close">${esc(t("close"))}</button></div>`;
+  } else if (tool.installed && !inChoose) {
+    html = `<div class="success">${esc(t("install_ok", tool.name))}</div>
+      <span class="hint" style="font-family:var(--mono)">${esc(tool.installed)}</span>${logBox}
+      <div class="row"><div class="spacer"></div><button class="btn primary" data-in="close">${esc(t("close"))}</button></div>`;
+  } else if (job?.status === "error" && !inChoose) {
+    const se = I18N[lang].setup_error, code = job.error_code;
+    const why = code ? (code === "exit_code" ? se.exit_code(job.code) : code === "cmd_not_found" ? se.cmd_not_found(job.cmd0) : se[code]) : job.error;
+    const copyCmd = (chosen || opts[0])?.copy;
+    html = `<strong>${esc(t("install_failed"))}</strong>
+      <div class="err">${esc(why || "")}</div>${logBox}
+      ${copyCmd ? `<span class="hint">${esc(t("install_fallback"))}</span><pre class="cmd">${esc(copyCmd)}</pre>` : ""}
+      <div class="row">${manual}<div class="spacer"></div>
+        ${copyCmd ? `<button class="btn" data-copy="${esc(copyCmd)}">${esc(t("copy"))}</button>` : ""}
+        ${opts.filter(o => o.available).length > 1 ? `<button class="btn" data-in="choose">${esc(t("other_method"))}</button>` : ""}
+        <button class="btn" data-in="close">${esc(t("close"))}</button>
+        ${chosen ? `<button class="btn primary" data-in="run">${esc(t("retry"))}</button>` : ""}</div>`;
+  } else {
+    const avail = opts.filter(o => o.available);
+    html = `<strong>${esc(t("install_title", tool.name))}</strong>
+      <span class="hint">${esc(loc(tool.why))}</span>
+      <span class="hint">${esc(t("detected_os", OS_LABEL[setup.os] || setup.os))}</span>`;
+    if (avail.length) {
+      if (avail.length > 1) html += `<span class="hint">${esc(t("choose_method"))}</span><div class="opt-list">${avail.map(o =>
+        `<label class="check"><input type="radio" name="in-opt" value="${o.index}" ${o.index === inOption ? "checked" : ""}> ${esc(o.manager)}</label>`).join("")}</div>`;
+      html += `<span class="hint">${esc(t("will_run"))}</span><pre class="cmd">${esc(chosen.command)}</pre>
+        ${chosen.note ? `<span class="hint">ℹ ${esc(loc(chosen.note))}</span>` : ""}
+        <div class="row">${manual}<div class="spacer"></div>
+          <button class="btn" data-copy="${esc(chosen.copy)}">${esc(t("copy"))}</button>
+          <button class="btn" data-in="close">${esc(t("cancel"))}</button>
+          <button class="btn primary" data-in="run">${esc(t("run_install"))}</button></div>`;
+    } else {
+      html += `<span class="hint">${esc(t("no_manager"))}</span>
+        ${[...opts].sort((a, b) => a.missing.length - b.missing.length).map(o => `<div><span class="hint">${esc(o.manager)} · ${esc(t("missing_bins", o.missing.join(", ")))}</span>
+          <div class="row" style="margin:4px 0 0"><pre class="cmd" style="flex:1">${esc(o.copy)}</pre>
+          <button class="btn small" data-copy="${esc(o.copy)}">${esc(t("copy"))}</button></div></div>`).join("")}
+        <div class="row">${manual}<div class="spacer"></div><button class="btn" data-in="close">${esc(t("close"))}</button></div>`;
+    }
+  }
+  $("#in-body").innerHTML = html;
+  const lb = $("#in-log"); if (lb) lb.scrollTop = lb.scrollHeight;
+}
+
+async function pollInstall() {
+  clearTimeout(inPoll);
+  if (!$("#installer").open) return;
+  const wasRunning = setup?.tools.find(x => x.id === inTool)?.job?.status === "running";
+  await refreshSetup();
+  const job = setup?.tools.find(x => x.id === inTool)?.job;
+  renderInstall();
+  if (wasRunning && job?.status !== "running") refreshStatus();
+  inPoll = setTimeout(pollInstall, job?.status === "running" ? 1000 : 4000);
+}
+
+async function runInstall() {
+  inChoose = false;
+  try {
+    await api("/api/setup/install", { tool: inTool, option: inOption });
+    await refreshSetup(); renderInstall(); pollInstall();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ───────────── suggested file name ─────────────
+function extFor() {
+  if (mode === "video") return "." + $("#container").value;
+  const f = $("#audio_format").value;
+  return f === "best" ? ".(original)" : "." + f;
+}
+function updateNameField() {
+  const urls = urlsFromInput();
+  const ok = lastProbe && !lastProbe.info.is_playlist && urls.length === 1 && urls[0] === lastProbe.url && !$("#playlist").checked;
+  $("#name-field").hidden = !ok;
+  $("#ext-hint").textContent = extFor();
+}
+
+// ───────────── analysis ─────────────
+function urlsFromInput() {
+  return $("#urls").value.split(/\s+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
+}
+function showProbe(info) {
+  $("#preview").classList.add("show");
+  $("#pv-img").src = info.thumbnail || ""; $("#pv-img").hidden = !info.thumbnail;
+  $("#pv-title").textContent = info.title;
+  const bits = [info.site, info.uploader];
+  if (info.is_playlist) bits.push(t("playlist_items", info.count));
+  if (info.duration) bits.push(fmtTime(info.duration));
+  if (info.heights?.length) bits.push(t("max_res", info.heights[0]));
+  $("#pv-sub").textContent = bits.filter(Boolean).join(" · ");
+}
+async function probe() {
+  const [url] = urlsFromInput();
+  if (!url) return toast(t("paste_first"), true);
+  const btn = $("#btn-probe"); btn.disabled = true; btn.textContent = t("analyzing");
+  try {
+    const info = await api("/api/info", { url });
+    lastProbe = { url, info };
+    showProbe(info);
+    if (info.is_playlist) $("#playlist").checked = true;
+    $("#filename").value = info.suggested_name || "";
+    updateNameField();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = t("analyze"); }
+}
+
+// ───────────── download ─────────────
+async function download() {
+  const urls = urlsFromInput();
+  if (!urls.length) return toast(t("no_valid_link"), true);
+  const body = {
+    urls, mode, playlist: $("#playlist").checked, embed_thumbnail: $("#embed_thumbnail").checked,
+    quality: $("#quality").value, container: $("#container").value,
+    audio_format: $("#audio_format").value, audio_quality: $("#audio_quality").value,
+  };
+  if (urls.length === 1 && lastProbe?.url === urls[0]) body.title = lastProbe.info.title;
+  if (!$("#name-field").hidden && $("#filename").value.trim()) body.filename = $("#filename").value.trim();
+  try {
+    const { jobs, skipped } = await api("/api/download", body);
+    toast(t("started", jobs.length) + (skipped ? t("dupes", skipped) : ""));
+    $("#urls").value = ""; $("#preview").classList.remove("show"); $("#playlist").checked = false; lastProbe = null; updateNameField();
+    showTab("queue"); pollJobs();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ───────────── rendering ─────────────
+function fileRow(p, exists = true) {
+  const playable = AUDIO_EXT.test(p) || VIDEO_EXT.test(p);
+  return `<div class="file"><span class="name" title="${esc(p)}">${esc(baseName(p))}</span>
+    ${exists ? `${playable ? `<button class="btn small" data-play="${esc(p)}">${esc(t("play"))}</button>` : ""}
+    <button class="btn small" data-rename="${esc(p)}">${esc(t("rename"))}</button>
+    <a class="btn small" href="${fileUrl(p, true)}">${esc(t("save_file"))}</a>
+    <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>` : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
+}
+
+function renderJobs(jobs) {
+  const active = jobs.filter(j => !["done", "error", "cancelled"].includes(j.status)).length;
+  $("#c-queue").textContent = jobs.length ? ` ${active ? active + "/" : ""}${jobs.length}` : "";
+  if (!jobs.length) { $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`; return; }
+  $("#queue").innerHTML = jobs.map(j => {
+    const running = ["starting", "downloading", "processing"].includes(j.status);
+    const indet = j.status === "starting" || j.status === "processing" || (j.status === "downloading" && j.progress == null);
+    const sub = [];
+    if (j.item) sub.push(`#${j.item}`);
+    if (j.stage) sub.push(t("stage." + j.stage));
+    if (j.status === "downloading" && j.progress != null) sub.push(j.progress.toFixed(1) + " %");
+    if (j.total) sub.push(fmtBytes(j.total));
+    if (j.speed) sub.push(fmtBytes(j.speed) + "/s");
+    if (j.eta != null) sub.push(fmtTime(j.eta) + " " + t("left"));
+    const o = j.options;
+    sub.push(o.mode === "audio" ? t("audio_fmt", o.audio_format) : t("video_fmt", o.quality === "best" ? t("max") : o.quality + "p", o.container));
+    const errText = j.error_code ? t("job_error." + j.error_code) : j.error;
+    const current = j.current && j.current !== j.title && o.playlist ? `<div class="hint" style="margin-top:4px">${esc(j.current)}</div>` : "";
+    const logs = j.log?.length ? `<details class="log"><summary>${esc(t("log"))} (${j.log.length})</summary><pre>${esc(j.log.map(l => `[${l.level}] ${l.msg}`).join("\n"))}</pre></details>` : "";
+    return `<div class="job">
+      <div class="head"><span class="badge ${j.status}">${esc(t("status." + j.status))}</span>
+        <span class="title" title="${esc(j.url)}">${esc(j.title)}</span>
+        ${running || j.status === "queued" ? `<button class="btn small ghost" data-cancel="${j.id}">${esc(t("cancel"))}</button>` : ""}</div>
+      ${current}
+      ${running || j.status === "queued" ? `<div class="bar ${indet ? "indet" : ""}"><i style="width:${j.progress || 0}%"></i></div>` : ""}
+      <div class="sub" style="margin-top:6px">${sub.map(esc).join("<span>·</span>")}</div>
+      ${errText ? `<div class="err">${esc(errText)}</div>` : ""}
+      ${j.files?.length ? `<div class="files">${j.files.map(f => fileRow(f)).join("")}</div>` : ""}
+      ${logs}
+    </div>`;
+  }).join("");
+}
+
+function renderHistory(hist) {
+  $("#c-history").textContent = hist.length ? " " + hist.length : "";
+  if (!hist.length) { $("#history").innerHTML = `<div class="empty">${esc(t("empty_history"))}</div>`; return; }
+  $("#history").innerHTML = hist.map(h => `<div class="job">
+    <div class="head"><span class="badge">${esc(h.mode === "audio" ? t("audio") : t("video"))}</span>
+      <span class="title" title="${esc(h.url)}">${esc(h.title)}</span>
+      <span class="hint">${new Date(h.date * 1000).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" })}</span>
+      <button class="btn small ghost" data-reuse="${esc(h.url)}">${esc(t("paste_again"))}</button></div>
+    <div class="files">${(h.files || []).map((f, i) => fileRow(f, h.exists?.[i] !== false)).join("")}</div>
+  </div>`).join("");
+}
+
+let pollTimer = null;
+async function pollJobs() {
+  clearTimeout(pollTimer);
+  let jobs = [];
+  try {
+    jobs = await api("/api/jobs");
+    const json = JSON.stringify(jobs);
+    if (json !== lastJobsJson) {
+      lastJobsJson = json; renderJobs(jobs);
+      if (jobs.some(j => j.status === "done")) refreshHistory();
+    }
+  } catch {}
+  const active = jobs.some(j => !["done", "error", "cancelled"].includes(j.status));
+  pollTimer = setTimeout(pollJobs, active ? 800 : 4000);
+}
+async function refreshHistory() {
+  try {
+    const hist = await api("/api/history");
+    const json = JSON.stringify(hist);
+    if (json !== lastHistJson) { lastHistJson = json; renderHistory(hist); }
+  } catch {}
+}
+
+// ───────────── player ─────────────
+function play(p) {
+  $("#pl-title").textContent = baseName(p);
+  $("#pl-body").innerHTML = VIDEO_EXT.test(p) ? `<video controls autoplay src="${fileUrl(p)}"></video>` : `<audio controls autoplay src="${fileUrl(p)}"></audio>`;
+  $("#player").showModal();
+}
+
+// ───────────── rename ─────────────
+let renaming = null;
+function openRename(p) {
+  renaming = p;
+  const name = baseName(p), dot = name.lastIndexOf(".");
+  $("#rn-input").value = dot > 0 ? name.slice(0, dot) : name;
+  $("#rn-ext").textContent = dot > 0 ? name.slice(dot) : "";
+  $("#renamer").showModal();
+  $("#rn-input").select();
+}
+async function submitRename(e) {
+  e.preventDefault();
+  try {
+    await api("/api/rename", { path: renaming, name: $("#rn-input").value });
+    $("#renamer").close(); toast(t("renamed"));
+    lastJobsJson = lastHistJson = ""; pollJobs(); refreshHistory();
+  } catch (err) { toast(err.message, true); }
+}
+
+// ───────────── tabs ─────────────
+function showTab(name) {
+  $$(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  for (const tab of ["queue", "history", "settings"]) $("#tab-" + tab).hidden = tab !== name;
+  if (name === "history") refreshHistory();
+  if (name === "settings") refreshStatus();
+}
+
+// ───────────── events ─────────────
+$$(".langs button").forEach(b => b.onclick = () => setLang(b.dataset.lang, true));
+$$("#mode button").forEach(b => b.onclick = () => { setMode(b.dataset.v); savePrefs(); updateNameField(); });
+$$("select, #embed_thumbnail").forEach(e => e.onchange = () => { savePrefs(); updateNameField(); });
+$$(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("#playlist").onchange = updateNameField;
+$("#btn-probe").onclick = probe;
+$("#btn-dl").onclick = download;
+$("#urls").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); download(); } });
+$("#urls").addEventListener("paste", () => setTimeout(() => { if (urlsFromInput().length === 1) probe(); }, 30));
+$("#urls").addEventListener("input", () => {
+  const [u] = urlsFromInput();
+  if (lastProbe && u !== lastProbe.url) { $("#preview").classList.remove("show"); lastProbe = null; }
+  updateNameField();
+});
+$("#filename").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); download(); } });
+$("#btn-reset-name").onclick = () => { if (lastProbe) $("#filename").value = lastProbe.info.suggested_name || ""; };
+$("#btn-clear").onclick = async () => { await api("/api/jobs/clear", {}); pollJobs(); };
+$("#btn-hclear").onclick = async () => { if (!confirm(t("clear_history_confirm"))) return; await api("/api/history/clear", {}); refreshHistory(); };
+$("#btn-save-dir").onclick = async () => {
+  try { await api("/api/config", { output_dir: $("#outdir").value }); await refreshStatus(); toast(t("folder_saved")); }
+  catch (e) { toast(e.message, true); }
+};
+$("#btn-open-dir").onclick = () => api("/api/open", {}).catch(e => toast(e.message, true));
+$("#btn-update").onclick = async () => {
+  const btn = $("#btn-update"); btn.disabled = true; btn.textContent = t("updating"); $("#update-out").textContent = "";
+  try {
+    const r = await api("/api/update", {});
+    $("#update-out").textContent = r.output + (r.restart ? "\n\n" + t("update_restart") : "");
+  } catch (e) { $("#update-out").textContent = e.message; }
+  finally { btn.disabled = false; btn.textContent = t("update_ytdlp"); }
+};
+$("#pl-close").onclick = () => $("#player").close();
+$("#player").addEventListener("close", () => { $("#pl-body").innerHTML = ""; });
+$("#rename-form").onsubmit = submitRename;
+$("#rn-cancel").onclick = () => $("#renamer").close();
+$("#installer").addEventListener("close", () => clearTimeout(inPoll));
+$("#in-body").addEventListener("change", e => { if (e.target.name === "in-opt") { inOption = +e.target.value; renderInstall(); } });
+$("#in-body").addEventListener("click", e => {
+  const a = e.target.closest("[data-in]")?.dataset.in;
+  if (a === "close") $("#installer").close();
+  if (a === "run") runInstall();
+  if (a === "choose") { inChoose = true; renderInstall(); }
+});
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy]");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.install) openInstall(d.install);
+  else if (d.copy) copyText(d.copy);
+  else if (d.rename) openRename(d.rename);
+  else if (d.play) play(d.play);
+  else if (d.reveal) api("/api/open", { path: d.reveal }).catch(err => toast(err.message, true));
+  else if (d.cancel) { await api(`/api/jobs/${d.cancel}/cancel`, {}).catch(() => {}); pollJobs(); }
+  else if (d.reuse) { $("#urls").value = d.reuse; window.scrollTo({ top: 0, behavior: "smooth" }); probe(); }
+});
+
+// ───────────── boot ─────────────
+// Settings saved before the rename (extracteur.*) are carried over once
+try {
+  for (const k of ["lang", "prefs"]) {
+    const old = localStorage.getItem("extracteur." + k);
+    if (old !== null && localStorage.getItem("dlp-deck." + k) === null) localStorage.setItem("dlp-deck." + k, old);
+  }
+} catch {}
+// Language: saved choice > OS language (from the server) > browser language > English
+setLang(pickLang(null));
+loadPrefs();
+refreshStatus().then(() => { if (!storedLang() && status.os_lang && status.os_lang !== lang) setLang(status.os_lang); });
+</script>
+</body>
+</html>
