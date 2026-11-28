@@ -1,10 +1,11 @@
 """Partial files: kept on cancel / failure / hard stop, resumed or deleted. Run: python -m unittest discover tests
 
-Each test imports a copy of server.py from a temp folder, so its data/ (config, history, pending.json)
-never touches the real one.
+Each test imports a fresh copy of the dlp_deck package with DLP_DECK_DATA_DIR pointing to a temp folder,
+so its data/ (config, history, pending.json) never touches the real one.
 """
-import importlib.util
+import importlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -92,22 +94,28 @@ class PartialFilesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         app = Path(self.tmp.name) / "app"
-        app.mkdir()
-        for name in ("server.py", "localserver.py", "recovery.py", "installers.json"):
-            shutil.copy(ROOT / name, app / name)
-        (app / "data").mkdir()
+        (app / "data").mkdir(parents=True)
         self.out = Path(self.tmp.name) / "out"
         (app / "data" / "config.json").write_text(json.dumps({"output_dir": str(self.out), "auto_update": False,
                                                               "auto_cookies": False}))
-        spec = importlib.util.spec_from_file_location(f"server_copy_{id(self)}", app / "server.py")
-        self.srv = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.srv)
+        os.environ["DLP_DECK_DATA_DIR"] = str(app / "data")
+        for name in [m for m in sys.modules if m == "dlp_deck" or m.startswith("dlp_deck.")]:
+            del sys.modules[name]   # fresh STATE, read from the temp data folder
+        mod = importlib.import_module
+        actions, partial, settings = (mod("dlp_deck.downloads.actions"), mod("dlp_deck.downloads.partial_files"),
+                                      mod("dlp_deck.core.settings"))
+        self.srv = SimpleNamespace(
+            STATE=mod("dlp_deck.core.state").STATE, TMP_NAME=settings.TMP_NAME, AppError=mod("dlp_deck.core.errors").AppError,
+            validate_options=mod("dlp_deck.downloads.options").validate_options, new_job=mod("dlp_deck.downloads.job").new_job,
+            create_job=actions.create_job, resume_job=actions.resume_job, busy=actions.busy,
+            save_pending=partial.save_pending, drop_pending=partial.drop_pending, restore_pending=partial.restore_pending)
         self.app = app
 
     def tearDown(self):
         for job in list(self.srv.STATE.jobs.values()):
             job["_cancel"].set()
         time.sleep(0.5)
+        os.environ.pop("DLP_DECK_DATA_DIR", None)
         self.tmp.cleanup()
 
     def wait(self, job, statuses, seconds=40):

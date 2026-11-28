@@ -1,0 +1,40 @@
+"""Paths and tunable constants. Everything that is a 'magic number' elsewhere lives here."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+# ── paths ──
+APP_DIR = Path(__file__).resolve().parents[2]          # repository root (server.py, start.bat…)
+PACKAGE_DIR = APP_DIR / "dlp_deck"
+STATIC_DIR = APP_DIR / "static"
+# DLP_DECK_DATA_DIR lets the tests run with their own config / history / journal
+DATA_DIR = Path(os.environ.get("DLP_DECK_DATA_DIR") or APP_DIR / "data")
+CONFIG_FILE = DATA_DIR / "config.json"
+HISTORY_FILE = DATA_DIR / "history.json"
+PENDING_FILE = DATA_DIR / "pending.json"               # jobs whose partial files are kept, so they can be resumed
+INSTALLERS_FILE = PACKAGE_DIR / "dependencies" / "installers.json"
+TMP_NAME = ".dlp-deck-tmp"                             # in the output folder: one subfolder of partial files per job
+
+# ── server ──
+DEFAULT_PORT = 8765
+REPO = "mattr13000/dlp-deck-video-extractor"
+
+# ── downloads ──
+MAX_HISTORY = 300
+MAX_PARALLEL = 2
+MAX_URLS_PER_REQUEST = 50
+SOCKET_TIMEOUT = 30      # seconds without data before yt-dlp gives up on a connection
+SOFT_STALL = 120         # download running but no new bytes for this long -> retry
+HARD_STALL = 240         # no sign of life at all from yt-dlp for this long -> retry
+
+# ── allowed download options (anything else falls back to the default) ──
+VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360"]
+VIDEO_CONTAINERS = ["mp4", "mkv", "webm"]
+AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav", "best"]
+AUDIO_QUALITIES = ["0", "320", "256", "192", "128"]
+
+# ── platform ──
+OS_KEY = "windows" if sys.platform.startswith("win") else "darwin" if sys.platform == "darwin" else "linux"
+LANGS = ("en", "fr")

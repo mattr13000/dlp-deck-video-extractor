@@ -1,4 +1,4 @@
-"""Unit tests for recovery.py. Run: python -m unittest discover tests"""
+"""Unit tests for dlp_deck/recovery. Run: python -m unittest discover tests"""
 import json
 import sys
 import tempfile
@@ -16,8 +16,8 @@ import yt_dlp  # noqa: E402
 from yt_dlp.utils import (DownloadError, ExtractorError, GeoRestrictedError,  # noqa: E402
                           PostProcessingError, UnsupportedError)
 
-import recovery  # noqa: E402
-from recovery import Recovery, RecoveryFailed, Stalled, Strategy, classify  # noqa: E402
+from dlp_deck import recovery  # noqa: E402
+from dlp_deck.recovery import Recovery, RecoveryFailed, Stalled, Strategy, classify  # noqa: E402
 
 
 def read_json(path, default):

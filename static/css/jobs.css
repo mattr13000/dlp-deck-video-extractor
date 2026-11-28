@@ -1,0 +1,28 @@
+/* Download cards (queue and history): badges, progress bar, files, logs */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.empty { color: var(--muted); text-align: center; padding: 30px 0; font-size: 14px; }
+.job { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.job .head { display: flex; gap: 10px; align-items: center; }
+.job .title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 2px 7px; border-radius: 6px;
+  background: var(--panel-2); color: var(--muted); font-weight: 700; flex: none; }
+.badge.done { color: var(--accent); } .badge.error { color: var(--err); }
+.badge.downloading, .badge.processing, .badge.starting { color: var(--info); }
+.badge.retrying, .badge.updating { color: var(--warn); }
+.badge.cancelling, .badge.interrupted { color: var(--cancel); }
+.bar.cancelling > i { background: var(--cancel); }
+.bar.cancelling.indet > i { animation: none; width: 100% !important; opacity: .5; }
+.recov { color: var(--warn); font-size: 13px; margin-top: 6px; }
+.fixed { color: var(--accent); }
+.err-detail { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-top: 4px; word-break: break-word; }
+.bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
+.bar.indet > i { width: 30% !important; animation: slide 1.2s infinite ease-in-out; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.job .sub { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-family: var(--mono); flex-wrap: wrap; }
+.err { color: var(--err); font-size: 13px; margin-top: 6px; word-break: break-word; }
+.files { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.file { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--mono); }
+details.log { margin-top: 6px; font-size: 12px; color: var(--muted); }
+details.log pre { white-space: pre-wrap; font-family: var(--mono); margin: 6px 0 0; max-height: 160px; overflow: auto; }
