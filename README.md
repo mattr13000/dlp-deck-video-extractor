@@ -136,7 +136,7 @@ Options:
 
 ## Language
 
-The UI language is picked in this order: the user's saved choice, the OS language (detected by the server: Windows UI language API, `AppleLanguages` on macOS, `LANG` on Linux), the browser language, then English. Strings live in a catalog at the top of the script in `static/index.html`.
+The UI language is picked in this order: the user's saved choice, the OS language (detected by the server: Windows UI language API, `AppleLanguages` on macOS, `LANG` on Linux), the browser language, then English. UI strings live in `static/js/i18n/en.js` and `fr.js` (same keys); server messages in `dlp_deck/core/i18n.py`.
 
 ## Embedding it in another page
 
@@ -167,7 +167,7 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 | POST | `/api/update` | yt-dlp nightly + extras, hot reload when idle → `{ok, changed, reloaded, restart}` |
 | GET | `/file?path=...` | serves a downloaded file (Range requests supported) |
 | GET | `/api/setup` | dependencies, install options for this OS, install progress |
-| POST | `/api/setup/install` | `{tool, option}` → runs one of the commands from `installers.json` |
+| POST | `/api/setup/install` | `{tool, option}` → runs one of the commands from `dlp_deck/dependencies/installers.json` |
 | GET | `/api/health` | `{app, version, kit, started, pid, port, code_changed, busy, update}` (`version` = short commit, or file date outside git; `busy` = downloads or installs running) |
 | GET | `/api/events` | EventSource kept open by the page; the server stops 1 s after the last one closes and pushes `health` events |
 | POST | `/api/restart` | restart with the code on disk |
@@ -182,21 +182,42 @@ Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that langua
 - `/api/restart` and `/api/shutdown` go through the same checks and need a JSON body, so another site cannot stop the tool.
 - Only files from the output folder or the history are served, and file names are sanitized (a `../` cannot move a file out of its folder).
 - Browser cookies are only read when a site blocks or asks to log in, are only sent to that site (normal cookie rules), and this can be turned off in the settings.
-- The installer can only run the commands listed in [`installers.json`](installers.json), picked by tool and option index. The page never sends a command, and every install needs the user's confirmation.
+- The installer can only run the commands listed in [`installers.json`](dlp_deck/dependencies/installers.json), picked by tool and option index. The page never sends a command, and every install needs the user's confirmation.
 
 ## Project layout
 
+One folder per feature, on both sides. Each Python package starts with a docstring that says what it holds.
+
 ```
-server.py          HTTP server + yt-dlp logic (Python standard library, plus yt-dlp)
-localserver.py     health, restart, port takeover, stop on last page, version check (shared with the other tools, copied as-is)
-recovery.py        error classification, automatic fixes, per-site memory, nightly update + reload
-site_fixes/        local yt-dlp extractor plugins (git-ignored, see its README)
-static/index.html  interface (vanilla HTML/CSS/JS, single file, EN/FR string catalog)
-tests/             unit tests (python -m unittest discover tests)
-installers.json    install commands offered for ffmpeg and Deno, per OS
-start.sh           launcher for macOS / Linux
-start.bat          launcher for Windows
-data/              config.json, history.json, sites.json, update.json, update_check.json, pending.json (git-ignored)
+server.py                  entry point (called by the launchers and the hub)
+localserver.py             health, restart, port takeover, stop on last page, version check (shared with the other tools, copied as-is)
+dlp_deck/
+  main.py                  command line and startup
+  core/                    settings.py (paths, limits), storage.py (JSON files), state.py (config, history, jobs),
+                           i18n.py (OS language, server messages), errors.py, system.py (PATH, file manager)
+  analysis/probe.py        POST /api/info: what is behind a link
+  downloads/               the queue: job.py (job record), actions.py (start, cancel, resume, discard),
+                           runner.py (one download), options.py (choices -> yt-dlp options),
+                           progress.py (hooks -> progress shown), heartbeat.py (cancel, stall watchdog),
+                           partial_files.py (temp folders + pending.json journal)
+  recovery/                automatic fixes: plan.py (what to try per error class), classify.py, strategy.py,
+                           browsers.py, site_memory.py, updater.py (nightly + hot reload), engine.py (retry loop)
+  files/                   naming.py (sanitize, suggest, no overwrite), access.py (what may be served), rename.py
+  dependencies/            installers.json (commands per OS), installer.py, js_runtimes.py (Deno / Node 22+)
+  web/                     handler.py (HTTP), routes.py (the API, route by route), security.py (Host / Origin),
+                           static_files.py (UI files, downloads with Range), status.py (/api/status, /api/config)
+static/
+  index.html               page structure only
+  css/                     one stylesheet per area (base, controls, header, composer, tabs, jobs, settings, dialogs, toast)
+  js/main.js               wires every feature, then starts
+  js/core/                 dom, api, format, toast, shared state
+  js/i18n/                 i18n.js (t(), language switch), en.js, fr.js
+  js/features/             one module per feature: analysis, filename, download, queue, history, files (player, rename),
+                           status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
+site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
+tests/                     unit tests (python -m unittest discover tests)
+start.sh / start.bat       launchers for macOS / Linux and Windows
+data/                      config.json, history.json, sites.json, update.json, update_check.json, pending.json (git-ignored)
 ```
 
 ## License

@@ -1,0 +1,5 @@
+/* Queue / History / Settings tabs */
+.tabs { display: flex; gap: 4px; margin: 22px 0 10px; }
+.tabs button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.tabs button.on { color: var(--text); background: var(--panel); }
+.tabs .count { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: 4px; }

@@ -1,0 +1,21 @@
+/* Header: logo, version chips, language switch, warning banners */
+header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+header h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+header h1 svg { width: 28px; height: 28px; }
+header h1 .tagline { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--panel-2);
+  border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); }
+.chip.ok { color: var(--accent); border-color: #2c5a49; }
+.chip.bad { color: var(--err); border-color: #5a2c33; }
+
+.langs { display: inline-flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.langs button { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; cursor: pointer;
+  padding: 3px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); opacity: .6; }
+.langs button.on { background: var(--panel-2); color: var(--text); opacity: 1; }
+.langs svg { width: 18px; height: 12px; border-radius: 2px; display: block; }
+
+.banner { display: flex; gap: 12px; align-items: center; border: 1px solid #5a4a24; background: #221d10; color: var(--warn);
+  border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+.banner span { flex: 1; }
+.banner .btn { color: var(--text); }

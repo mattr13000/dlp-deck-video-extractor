@@ -1,0 +1,74 @@
+"""Server-side languages: OS language detection and the messages the server writes itself.
+
+Download/job messages are sent as codes and translated by the UI; yt-dlp's own errors are passed
+through as-is (English).
+"""
+from __future__ import annotations
+
+import locale
+import os
+import re
+import subprocess
+
+from dlp_deck.core.settings import LANGS, OS_KEY
+
+
+def detect_os_lang() -> str:
+    """UI language of the operating system, reduced to one of LANGS (fallback: en)."""
+    code = ""
+    try:
+        if OS_KEY == "windows":
+            import ctypes
+            code = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+        elif OS_KEY == "darwin":
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                 capture_output=True, text=True, timeout=3).stdout
+            m = re.search(r"([a-zA-Z]{2})[-_\"]", out)
+            code = m.group(1) if m else ""
+        if not code:
+            code = next((os.environ[v] for v in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG")
+                         if os.environ.get(v)), "")
+        if not code:
+            code = locale.getlocale()[0] or ""
+    except Exception:
+        pass
+    code = code.lower()
+    return next((lang for lang in LANGS if code.startswith(lang)), "en")
+
+
+OS_LANG = detect_os_lang()
+
+MESSAGES = {
+    # API errors
+    "host_refused": {"en": "Host refused", "fr": "Host refusé"},
+    "origin_refused": {"en": "Origin refused", "fr": "Origine refusée"},
+    "bad_content_type": {"en": "Content-Type application/json expected", "fr": "Content-Type application/json attendu"},
+    "too_large": {"en": "Request too large", "fr": "Requête trop grosse"},
+    "not_found": {"en": "Not found", "fr": "Introuvable"},
+    "missing_url": {"en": "Missing URL", "fr": "URL manquante"},
+    "already_running": {"en": "Already downloading", "fr": "Déjà en cours de téléchargement"},
+    "unknown_job": {"en": "Unknown task", "fr": "Tâche inconnue"},
+    "file_not_found": {"en": "File not found or not allowed", "fr": "Fichier introuvable ou non autorisé"},
+    "invalid_name": {"en": "Invalid name", "fr": "Nom invalide"},
+    "name_taken": {"en": "A file with this name already exists", "fr": "Un fichier porte déjà ce nom"},
+    "rename_failed": {"en": "Could not rename (file open?): {err}", "fr": "Renommage impossible (fichier ouvert ?) : {err}"},
+    "missing_folder": {"en": "Missing folder", "fr": "Dossier manquant"},
+    "unknown_tool": {"en": "Unknown tool", "fr": "Outil inconnu"},
+    "unknown_option": {"en": "Unknown install option", "fr": "Option d'installation inconnue"},
+    "unavailable": {"en": "Not available here (missing: {missing})", "fr": "Pas disponible ici (manque : {missing})"},
+    "job_running": {"en": "This download is still running", "fr": "Ce téléchargement tourne encore"},
+    "install_running": {"en": "Installation already running", "fr": "Installation déjà en cours"},
+    "invalid_browser": {"en": "Unknown browser", "fr": "Navigateur inconnu"},
+    # console
+    "ready": {"en": "dlp-deck ready at {url}", "fr": "dlp-deck prêt sur {url}"},
+    "missing": {"en": "MISSING", "fr": "ABSENT"},
+    "output": {"en": "Output", "fr": "Sortie"},
+    "stop": {"en": "Stops by itself when its last page is closed (or Ctrl+C)",
+             "fr": "S'arrête tout seul à la fermeture de sa dernière page (ou Ctrl+C)"},
+    "bye": {"en": "Bye.", "fr": "À plus."},
+}
+
+
+def msg(key: str, lang: str = OS_LANG, **kw) -> str:
+    entry = MESSAGES.get(key, {})
+    return (entry.get(lang) or entry.get("en") or key).format(**kw)
