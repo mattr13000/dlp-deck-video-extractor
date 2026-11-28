@@ -26,7 +26,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-KIT = "2"
+KIT = "3"
 RESTART_CODE = 3              # exit code asking the launcher (start.bat / start.sh) to start again
 SUPERVISED = os.environ.get("LOCALSERVER_SUPERVISED") == "1"
 IDLE_EXIT = 1.0               # seconds without any page or request before stopping
@@ -210,9 +210,14 @@ class LocalServer:
                 open_page()
             sys.exit(0)
         if other.get("busy") and not replace:
+            refused = f"An older {name} is running with work in progress: not replacing it."
             if not sys.stdin or not sys.stdin.isatty():
-                sys.exit(f"An older {name} is running with work in progress: not replacing it.")
-            answer = input(f"  An older {name} is running with work in progress. Stop it and start this one? [y/N] ")
+                sys.exit(refused)
+            try:   # on Windows, isatty() is also true for NUL (no console): input() then hits end of file
+                answer = input(f"  An older {name} is running with work in progress. Stop it and start this one? [y/N] ")
+            except EOFError:
+                print()
+                sys.exit(refused)
             if answer.strip().lower() not in ("y", "yes", "o", "oui"):
                 if open_page:
                     open_page()
