@@ -6,7 +6,7 @@ Backend: yt-dlp (+ ffmpeg for merging / conversion, + Deno or Node 22+ for YouTu
 Failed downloads are retried automatically with the fixes from recovery.py.
 The UI is served locally on http://127.0.0.1:8765 — no external resources, no CDN.
 
-Usage: python server.py [--port 8765] [--no-browser] [--allow-origin http://localhost:3000]
+Usage: python server.py [--port 8765] [--no-browser] [--replace] [--allow-origin http://localhost:3000]
 """
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ try:
 except ImportError:
     sys.exit("yt-dlp is not installed. Run: pip install -r requirements.txt")
 
+import localserver
 import recovery
 from recovery import RecoveryFailed, Stalled, ytdlp, ytdlp_version
 
@@ -115,7 +116,8 @@ MESSAGES = {
     "ready": {"en": "dlp-deck ready at {url}", "fr": "dlp-deck prêt sur {url}"},
     "missing": {"en": "MISSING", "fr": "ABSENT"},
     "output": {"en": "Output", "fr": "Sortie"},
-    "stop": {"en": "Ctrl+C to stop", "fr": "Ctrl+C pour arrêter"},
+    "stop": {"en": "Stops by itself when its last page is closed (or Ctrl+C)",
+             "fr": "S'arrête tout seul à la fermeture de sa dernière page (ou Ctrl+C)"},
     "bye": {"en": "Bye.", "fr": "À plus."},
 }
 
@@ -898,7 +900,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if not self._guard():
+        if not self._guard() or LS.route(self):
             return
         url = urlparse(self.path)
         route = url.path
@@ -927,7 +929,7 @@ class Handler(BaseHTTPRequestHandler):
         self._error("not_found", 404)
 
     def do_POST(self):
-        if not self._guard():
+        if not self._guard() or LS.route(self):
             return
         try:
             self._post(urlparse(self.path).path, self._body())
@@ -1116,39 +1118,56 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
+def busy() -> bool:
+    """Work that a stop would lose: downloads and installs in progress."""
+    with STATE.lock:
+        return any(j["status"] in ("queued", "starting", "downloading", "processing") for j in STATE.jobs.values()) \
+            or any(j.get("status") == "running" for j in SETUP_JOBS.values())
+
+
+LS: localserver.LocalServer   # health, restart, port takeover, stop when the last page closes (set in main)
+
+
 def main() -> None:
+    global LS
+    for stream in (sys.stdout, sys.stderr):   # a redirected output on Windows is cp1252: never crash on "▶"
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(description="dlp-deck — local video & music extractor")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
+    ap.add_argument("--replace", action="store_true",
+                    help="replace an older dlp-deck on this port even if it has downloads running")
     ap.add_argument("--allow-origin", action="append", default=[],
                     help="origin allowed to call the API (e.g. a local dashboard). Repeatable.")
     args = ap.parse_args()
+    url = f"http://127.0.0.1:{args.port}"
 
+    LS = localserver.LocalServer("dlp-deck", APP_DIR, args.port, busy=busy, state_dir=DATA_DIR,
+                                 repo="mattr13000/dlp-deck-video-extractor")
+    LS.claim(open_page=None if args.no_browser else lambda: webbrowser.open(url), replace=args.replace)
     refresh_path()
     threading.Thread(target=watchdog, daemon=True).start()
     Handler.extra_origins = set(args.allow_origin)
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    except OSError:
-        # Usually an older dlp-deck still running: it would keep serving the old code.
-        sys.exit(f"Port {args.port} is already in use: dlp-deck is probably already running.\n"
-                 f"Close its window (or stop that python process), then start again.")
+    except OSError as exc:
+        sys.exit(f"Cannot listen on port {args.port}: {exc.strerror or exc}")
     server.daemon_threads = True
-    url = f"http://127.0.0.1:{args.port}"
 
     st = tools_status()
     absent = msg("missing")
-    print(f"\n  ▶ {msg('ready', url=url)}")
+    print(f"\n  ▶ {msg('ready', url=url)}  (version {LS.version})")
     print(f"    yt-dlp {st['ytdlp']} · ffmpeg {'OK' if st['ffmpeg'] else absent} · "
           f"JS {', '.join(st['js_runtimes']) or absent}")
     print(f"    {msg('output')} : {st['output_dir']}")
     print(f"    {msg('stop')}\n")
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print(f"\n  {msg('bye')}")
+    LS.serve(server)
+    print(f"\n  {msg('bye')}")
 
 
 if __name__ == "__main__":

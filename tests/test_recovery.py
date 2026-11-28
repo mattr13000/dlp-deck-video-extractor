@@ -1,4 +1,4 @@
-"""Unit tests for recovery.py and the site fixes. Run: python -m unittest discover tests"""
+"""Unit tests for recovery.py. Run: python -m unittest discover tests"""
 import json
 import sys
 import tempfile
@@ -11,7 +11,6 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "site_fixes"))
 
 import yt_dlp  # noqa: E402
 from yt_dlp.utils import (DownloadError, ExtractorError, GeoRestrictedError,  # noqa: E402
@@ -74,8 +73,8 @@ class ClassifyTest(unittest.TestCase):
             for code, cls in expected.items():
                 self.assertEqual(classify(real_http_error(base, code)), (cls, code), code)
 
-    def test_beeg_message(self):
-        exc = DownloadError("ERROR: [Beeg] 0882776697976898: Unable to download JSON metadata: "
+    def test_extractor_400_message(self):
+        exc = DownloadError("ERROR: [Example] 0882776697976898: Unable to download JSON metadata: "
                             "HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)")
         self.assertEqual(classify(exc), ("blocked", 400))
 
@@ -140,15 +139,15 @@ class LadderTest(unittest.TestCase):
 
     def test_full_ladder_then_fail(self):
         def attempt(extra):
-            raise DownloadError("ERROR: [Beeg] 1: Unable to download JSON metadata: HTTP Error 400: Bad Request")
+            raise DownloadError("ERROR: [Example] 1: Unable to download JSON metadata: HTTP Error 400: Bad Request")
         with self.assertRaises(RecoveryFailed) as ctx:
-            self.run_rec("https://beeg.com/-0882776697976898", attempt)
+            self.run_rec("https://www.example.com/-0882776697976898", attempt)
         steps = [a["steps"] for a in ctx.exception.attempts]
         self.assertEqual(steps, [[], ["impersonate"], ["impersonate", "cookies:firefox"],
                                  ["impersonate", "cookies:firefox"],                  # after the update
                                  ["impersonate", "cookies:firefox", "generic"]])
         self.assertEqual((ctx.exception.cls, ctx.exception.status, self.updates), ("blocked", 400, 1))
-        self.assertNotIn("beeg.com", self.rec.sites)
+        self.assertNotIn("example.com", self.rec.sites)
 
     def test_login_goes_straight_to_cookies(self):
         def attempt(extra):
@@ -293,11 +292,11 @@ class GenericTest(unittest.TestCase):
         ydl = recovery.ytdlp().YoutubeDL({"quiet": True, "force_generic_extractor": True})
         with mock.patch.object(InfoExtractor, "_request_webpage") as rw, \
              mock.patch.object(InfoExtractor, "_webpage_read_content", lambda *a, **k: page):
-            rw.return_value = mock.MagicMock(url="https://beeg.com/-0882776697976898",
+            rw.return_value = mock.MagicMock(url="https://www.example.com/-0882776697976898",
                                              headers={"Content-Type": "text/html"})
             rw.return_value.read.return_value = page.encode()
-            info = recovery.extract(ydl, "https://beeg.com/-0882776697976898", False, Strategy(generic=True).opts())
-        self.assertIn(info["extractor"], ("generic", "html5"))   # not Beeg
+            info = recovery.extract(ydl, "https://www.example.com/-0882776697976898", False, Strategy(generic=True).opts())
+        self.assertIn(info["extractor"], ("generic", "html5"))   # not the site extractor
         self.assertEqual(traverse_url(info), "https://cdn.example/a.mp4")
 
 
@@ -311,41 +310,6 @@ class UpdateThrottleTest(unittest.TestCase):
             self.assertFalse(rec.auto_update(rec.generation))     # throttled
             self.assertEqual(len(runs), 1)
             self.assertTrue(rec.auto_update(rec.generation - 1))  # someone else already updated
-
-
-class BeegFixTest(unittest.TestCase):
-    def test_leading_zeros_stripped_and_title(self):
-        from yt_dlp.extractor.common import InfoExtractor
-        ydl = yt_dlp.YoutubeDL({"quiet": True})
-        ie = ydl.get_info_extractor("Beeg")
-        self.assertEqual(type(ie).__name__, "BeegFixIE")
-        urls = []
-        video = {"fc_facts": [{"id": 5, "fc_created": "2024-03-01"}],
-                 "file": {"fl_duration": 60, "hls_resources": {"fl_cdn_720": "a.m3u8"},
-                          "data": [{"cd_column": "sf_name", "cd_value": "Title"}]}, "tags": []}
-        with mock.patch.object(InfoExtractor, "_download_json", lambda self, u, *a, **k: urls.append(u) or video), \
-             mock.patch.object(InfoExtractor, "_download_webpage", lambda *a, **k: ""), \
-             mock.patch.object(InfoExtractor, "_extract_m3u8_formats", lambda self, u, *a, **k: [{"url": u}]):
-            info = ie.extract("https://beeg.com/-0882776697976898")
-        self.assertEqual(urls, ["https://store.externulls.com/facts/file/882776697976898"])
-        self.assertEqual((info["title"], info["formats"][0]["height"]), ("Title", 720))
-
-
-    def test_no_streams_is_a_clear_extractor_error(self):
-        from yt_dlp.extractor.common import InfoExtractor
-        ie = yt_dlp.YoutubeDL({"quiet": True}).get_info_extractor("Beeg")
-        seen = {}
-        video = {"fc_facts": [{"id": 5}], "file": {"fl_duration": 832, "data": []}, "tags": []}
-
-        def dj(self, u, *a, **k):
-            seen.update(k.get("headers") or {})
-            return video
-        with mock.patch.object(InfoExtractor, "_download_json", dj), \
-             mock.patch.object(InfoExtractor, "_download_webpage", lambda *a, **k: ""):
-            with self.assertRaises(ExtractorError) as ctx:
-                ie.extract("https://beeg.com/-0882776697976898")
-        self.assertEqual(seen.get("Origin"), "https://beeg.com")
-        self.assertEqual(classify(DownloadError(str(ctx.exception), (ExtractorError, ctx.exception, None)))[0], "extractor")
 
 
 if __name__ == "__main__":
