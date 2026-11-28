@@ -1127,7 +1127,12 @@ def main() -> None:
     refresh_path()
     threading.Thread(target=watchdog, daemon=True).start()
     Handler.extra_origins = set(args.allow_origin)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError:
+        # Usually an older dlp-deck still running: it would keep serving the old code.
+        sys.exit(f"Port {args.port} is already in use: dlp-deck is probably already running.\n"
+                 f"Close its window (or stop that python process), then start again.")
     server.daemon_threads = True
     url = f"http://127.0.0.1:{args.port}"
 

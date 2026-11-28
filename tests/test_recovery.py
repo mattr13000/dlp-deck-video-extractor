@@ -238,6 +238,19 @@ class LadderTest(unittest.TestCase):
         self.assertEqual(strat.labels(), ["generic"])
         self.assertNotIn("x.org", self.rec.sites)
 
+    def test_generic_failure_reports_the_site_error(self):
+        self.rec._impersonate_ok = False
+        self.cfg["auto_cookies"] = self.cfg["auto_update"] = False
+
+        def attempt(extra):
+            if "force_generic_extractor" in extra:
+                raise DownloadError("Unsupported URL: https://x.org/a")
+            raise DownloadError("[XOrg] a: No video formats found")
+        with self.assertRaises(RecoveryFailed) as ctx:
+            self.run_rec("https://x.org/a", attempt)
+        self.assertEqual((ctx.exception.cls, len(ctx.exception.attempts)), ("extractor", 2))
+        self.assertIn("No video formats", str(ctx.exception.original))
+
     def test_generic_skipped_when_generic_failed(self):
         self.rec._impersonate_ok = False
         self.cfg["auto_cookies"] = self.cfg["auto_update"] = False
@@ -279,6 +292,23 @@ class BeegFixTest(unittest.TestCase):
             info = ie.extract("https://beeg.com/-0882776697976898")
         self.assertEqual(urls, ["https://store.externulls.com/facts/file/882776697976898"])
         self.assertEqual((info["title"], info["formats"][0]["height"]), ("Title", 720))
+
+
+    def test_no_streams_is_a_clear_extractor_error(self):
+        from yt_dlp.extractor.common import InfoExtractor
+        ie = yt_dlp.YoutubeDL({"quiet": True}).get_info_extractor("Beeg")
+        seen = {}
+        video = {"fc_facts": [{"id": 5}], "file": {"fl_duration": 832, "data": []}, "tags": []}
+
+        def dj(self, u, *a, **k):
+            seen.update(k.get("headers") or {})
+            return video
+        with mock.patch.object(InfoExtractor, "_download_json", dj), \
+             mock.patch.object(InfoExtractor, "_download_webpage", lambda *a, **k: ""):
+            with self.assertRaises(ExtractorError) as ctx:
+                ie.extract("https://beeg.com/-0882776697976898")
+        self.assertEqual(seen.get("Origin"), "https://beeg.com")
+        self.assertEqual(classify(DownloadError(str(ctx.exception), (ExtractorError, ctx.exception, None)))[0], "extractor")
 
 
 if __name__ == "__main__":

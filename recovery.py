@@ -411,6 +411,12 @@ class Recovery:
         tried = {label.split(":")[0] for label in strat.labels()}
         attempts: list[dict] = []
         net_retries = rate_waits = 0
+        specific = None   # last failure from the site's own extractor: more telling than the generic one
+
+        def failed(exc, cls, status):
+            if strat.generic and specific and cls not in ("cancelled", "network"):
+                exc, cls, status = specific
+            return RecoveryFailed(exc, cls, status, attempts)
 
         def wait(seconds: float) -> bool:
             end = time.time() + seconds
@@ -434,8 +440,10 @@ class Recovery:
                 attempts.append({"n": n, "steps": strat.labels(), "cls": cls, "status": status,
                                  "error": str(exc)[:300]})
                 on_event("failed", **attempts[-1])
+                if not strat.generic:
+                    specific = (exc, cls, status)
                 if cls in FINAL or n == MAX_ATTEMPTS:
-                    raise RecoveryFailed(exc, cls, status, attempts) from exc
+                    raise failed(exc, cls, status) from exc
 
                 if cls == "network":
                     if net_retries < len(NETWORK_BACKOFF):
@@ -445,7 +453,7 @@ class Recovery:
                         if wait(delay):
                             continue
                         raise RecoveryFailed(exc, "cancelled", status, attempts) from exc
-                    raise RecoveryFailed(exc, cls, status, attempts) from exc
+                    raise failed(exc, cls, status) from exc
 
                 if cls == "rate_limited" and rate_waits == 0:
                     rate_waits += 1
@@ -455,7 +463,7 @@ class Recovery:
                     raise RecoveryFailed(exc, "cancelled", status, attempts) from exc
 
                 if not self._next_step(cls, strat, tried, generation, on_event, exc):
-                    raise RecoveryFailed(exc, cls, status, attempts) from exc
+                    raise failed(exc, cls, status) from exc
                 if cancelled():
                     raise RecoveryFailed(exc, "cancelled", status, attempts) from exc
             else:
