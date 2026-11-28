@@ -82,11 +82,7 @@ Every failure is sorted into a class from the yt-dlp exception (HTTP status, err
 
 ## Site fixes
 
-`site_fixes/yt_dlp_plugins/extractor/dlpdeck_fixes.py` is a yt-dlp extractor plugin, put on `sys.path` by the server. Each fix subclasses the built-in extractor with `plugin_name`, so yt-dlp uses it instead, and only changes what is still broken upstream: once yt-dlp ships its own fix, the patch has nothing left to do and can be removed.
-
-| Site | Problem | Upstream |
-|---|---|---|
-| Beeg | the API answers HTTP 400 to ids with leading zeros (`beeg.com/-0882…`), title moved | yt-dlp issue #17680, PRs #15783 / #14210 |
+`site_fixes/` is put on `sys.path` by the server, so yt-dlp loads any extractor plugin placed in `site_fixes/yt_dlp_plugins/extractor/`. It is meant for local patches to sites still broken upstream: everything in it except its [README](site_fixes/README.md) is ignored by git.
 
 ## Requirements
 
@@ -178,7 +174,7 @@ Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that langua
 ```
 server.py          HTTP server + yt-dlp logic (Python standard library, plus yt-dlp)
 recovery.py        error classification, automatic fixes, per-site memory, nightly update + reload
-site_fixes/        yt-dlp extractor plugins patching sites still broken upstream
+site_fixes/        local yt-dlp extractor plugins (git-ignored, see its README)
 static/index.html  interface (vanilla HTML/CSS/JS, single file, EN/FR string catalog)
 tests/             unit tests (python -m unittest discover tests)
 installers.json    install commands offered for ffmpeg and Deno, per OS
