@@ -13,8 +13,8 @@ from dlp_deck.core.state import STATE
 
 # Statuses: queued -> starting -> downloading -> processing -> done
 #           (+ retrying / updating during recovery; error, cancelled, interrupted at the end)
-ACTIVE = ("queued", "starting", "downloading", "processing")          # counts as work in progress
-IN_PROGRESS = ACTIVE + ("retrying", "updating")                       # anything not finished yet
+RUNNING = ("queued", "starting", "downloading", "processing",       # anything not finished yet,
+           "retrying", "updating")                                   # recovery included
 WITH_PARTIAL_FILES = ("cancelled", "error", "interrupted")            # can be resumed or discarded
 
 
