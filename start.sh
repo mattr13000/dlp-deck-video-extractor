@@ -15,6 +15,8 @@ if [ ! -f .venv/.installed ] || [ requirements.txt -nt .venv/.installed ]; then
   echo "Installing dependencies…"
   "$VPY" -m pip install -q --upgrade pip
   "$VPY" -m pip install -q -r requirements.txt && touch .venv/.installed
+  # Optional: browser impersonation for sites that block scripts (no package on some platforms)
+  "$VPY" -m pip install -q "yt-dlp[curl-cffi]" || echo "curl_cffi unavailable: browser impersonation disabled."
 fi
 
 # Missing ffmpeg / Deno can be installed from the app (Settings > Dependencies)

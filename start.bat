@@ -10,11 +10,14 @@ if not exist .venv\Scripts\python.exe (
 REM Called directly (no activate): keeps working if the folder is moved or renamed
 set "VPY=.venv\Scripts\python.exe"
 
-REM Install dependencies on first run only -> offline afterwards
-if not exist .venv\.installed (
+REM Install dependencies on first run, or when requirements.txt changes -> offline afterwards
+fc /b requirements.txt .venv\.installed >nul 2>&1
+if errorlevel 1 (
   echo Installing dependencies...
   "%VPY%" -m pip install -q --upgrade pip
-  "%VPY%" -m pip install -q -r requirements.txt && type nul > .venv\.installed
+  "%VPY%" -m pip install -q -r requirements.txt && copy /y requirements.txt .venv\.installed >nul
+  REM Optional: browser impersonation for sites that block scripts (no package on some platforms)
+  "%VPY%" -m pip install -q "yt-dlp[curl-cffi]" || echo curl_cffi unavailable: browser impersonation disabled.
 )
 
 REM Missing ffmpeg / Deno can be installed from the app (Settings > Dependencies)

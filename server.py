@@ -3,6 +3,7 @@
 dlp-deck — video extractor: a local tool to grab videos and music from a link.
 
 Backend: yt-dlp (+ ffmpeg for merging / conversion, + Deno or Node 22+ for YouTube).
+Failed downloads are retried automatically with the fixes from recovery.py.
 The UI is served locally on http://127.0.0.1:8765 — no external resources, no CDN.
 
 Usage: python server.py [--port 8765] [--no-browser] [--allow-origin http://localhost:3000]
@@ -28,13 +29,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
+APP_DIR = Path(__file__).resolve().parent
+# site_fixes/ holds yt-dlp extractor plugins that patch sites still broken upstream
+sys.path.insert(0, str(APP_DIR / "site_fixes"))
+
 try:
-    import yt_dlp
-    from yt_dlp.version import __version__ as YTDLP_VERSION
+    import yt_dlp  # noqa: F401  (always used through recovery.ytdlp(): it can be reloaded)
 except ImportError:
     sys.exit("yt-dlp is not installed. Run: pip install -r requirements.txt")
 
-APP_DIR = Path(__file__).resolve().parent
+import recovery
+from recovery import RecoveryFailed, Stalled, ytdlp, ytdlp_version
+
 STATIC_DIR = APP_DIR / "static"
 DATA_DIR = APP_DIR / "data"
 INSTALLERS_FILE = APP_DIR / "installers.json"
@@ -42,6 +48,9 @@ CONFIG_FILE = DATA_DIR / "config.json"
 HISTORY_FILE = DATA_DIR / "history.json"
 MAX_HISTORY = 300
 MAX_PARALLEL = 2
+SOCKET_TIMEOUT = 30      # seconds without data before yt-dlp gives up on a connection
+SOFT_STALL = 120         # download running but no new bytes for this long -> retry
+HARD_STALL = 240         # no sign of life at all from yt-dlp for this long -> retry
 
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360"]
 VIDEO_CONTAINERS = ["mp4", "mkv", "webm"]
@@ -101,6 +110,7 @@ MESSAGES = {
     "unknown_option": {"en": "Unknown install option", "fr": "Option d'installation inconnue"},
     "unavailable": {"en": "Not available here (missing: {missing})", "fr": "Pas disponible ici (manque : {missing})"},
     "install_running": {"en": "Installation already running", "fr": "Installation déjà en cours"},
+    "invalid_browser": {"en": "Unknown browser", "fr": "Navigateur inconnu"},
     # console
     "ready": {"en": "dlp-deck ready at {url}", "fr": "dlp-deck prêt sur {url}"},
     "missing": {"en": "MISSING", "fr": "ABSENT"},
@@ -151,6 +161,10 @@ class State:
             "output_dir": str(legacy if legacy.is_dir() else downloads / "dlp-deck"),
             "video_dir": "Vidéos" if fr else "Videos",
             "audio_dir": "Musique" if fr else "Music",
+            # automatic recovery (see recovery.py)
+            "auto_update": True,          # nightly yt-dlp update when a site breaks, max once a day
+            "auto_cookies": True,         # retry with the browser's cookies when a site blocks
+            "cookies_browser": "auto",
         }
         stored = read_json(CONFIG_FILE, {})
         self.config.update(stored)
@@ -181,6 +195,7 @@ class State:
 
 
 STATE = State()
+RECOVERY = recovery.Recovery(DATA_DIR, read_json, write_json, lambda: STATE.config)
 
 
 # ───────────────────────────── environment ─────────────────────────────
@@ -240,7 +255,7 @@ def tools_status() -> dict:
     except ImportError:
         ejs = False
     return {
-        "ytdlp": YTDLP_VERSION,
+        "ytdlp": ytdlp_version(),
         "ffmpeg": shutil.which("ffmpeg"),
         "js_runtimes": find_js_runtimes(),
         "ejs": ejs,
@@ -248,6 +263,11 @@ def tools_status() -> dict:
         "os": OS_KEY,
         "os_lang": OS_LANG,
         "output_dir": str(STATE.output_dir),
+        "impersonate": RECOVERY.impersonate_available(),
+        "browsers": recovery.BROWSERS,
+        "recovery": {k: STATE.config[k] for k in ("auto_update", "auto_cookies", "cookies_browser")},
+        "sites": len(RECOVERY.sites),
+        "last_auto_update": RECOVERY.last_auto_update() or None,
     }
 
 
@@ -264,16 +284,19 @@ def clean_error(text) -> str:
 
 
 class QuietLogger:
-    """Collects yt-dlp warnings/errors into the job instead of printing them."""
+    """Collects yt-dlp warnings/errors into the job instead of printing them.
+    Its debug/info calls are also the job's heartbeat, and the place where a cancel or a
+    stall interrupts yt-dlp even when no download progress is reported (page extraction)."""
 
     def __init__(self, job: dict | None = None) -> None:
         self.job = job
 
     def debug(self, text: str) -> None:
-        pass
+        if self.job is not None:
+            beat(self.job)
 
     def info(self, text: str) -> None:
-        pass
+        self.debug(text)
 
     def warning(self, text: str) -> None:
         self._push("warning", text)
@@ -285,8 +308,8 @@ class QuietLogger:
         if self.job is None:
             return
         with STATE.lock:
-            self.job["log"].append({"level": level, "msg": clean_error(text)})
-            del self.job["log"][:-30]
+            self.job["log"].append({"level": level, "msg": clean_error(text), "attempt": self.job.get("attempt", 1)})
+            del self.job["log"][:-40]
 
 
 # ───────────────────────────── file names ─────────────────────────────
@@ -351,13 +374,16 @@ def job_dir(options: dict) -> Path:
 # ───────────────────────────── URL analysis ─────────────────────────────
 
 def probe(url: str) -> dict:
-    opts = {
-        "quiet": True, "no_warnings": True, "skip_download": True,
-        "extract_flat": "in_playlist", "noplaylist": False,
-        "logger": QuietLogger(), **js_runtime_opts(),
-    }
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
+    def attempt(extra: dict) -> dict:
+        opts = {
+            "quiet": True, "no_warnings": True, "skip_download": True,
+            "extract_flat": "in_playlist", "noplaylist": False, "socket_timeout": SOCKET_TIMEOUT,
+            "logger": QuietLogger(), **js_runtime_opts(), **extra,
+        }
+        with ytdlp().YoutubeDL(opts) as ydl:
+            return ydl.extract_info(url, download=False)
+
+    info, strat, _ = RECOVERY.run(url, attempt)
 
     is_playlist = info.get("_type") == "playlist"
     thumb = info.get("thumbnail")
@@ -376,6 +402,7 @@ def probe(url: str) -> dict:
         "heights": heights,
         "url": info.get("webpage_url") or url,
         "suggested_name": None if is_playlist else suggest_name(info),
+        "recovery": strat.labels(),    # fixes that were needed, e.g. ["impersonate"]
     }
 
 
@@ -383,6 +410,16 @@ def probe(url: str) -> dict:
 
 class Cancelled(Exception):
     pass
+
+
+def beat(job: dict) -> None:
+    """Sign of life from yt-dlp. Raises when the job was cancelled or the watchdog saw a stall."""
+    job["_activity"] = time.time()
+    if job["_cancel"].is_set():
+        raise Cancelled()
+    if job.get("_stalled"):
+        job["_stalled"] = False
+        raise Stalled("no activity")
 
 
 def build_opts(job: dict, has_ffmpeg: bool) -> dict:
@@ -400,7 +437,7 @@ def build_opts(job: dict, has_ffmpeg: bool) -> dict:
         "noplaylist": not o["playlist"],
         "windowsfilenames": True,
         "quiet": True, "no_warnings": False, "noprogress": True,
-        "retries": 5, "fragment_retries": 5,
+        "retries": 5, "fragment_retries": 5, "socket_timeout": SOCKET_TIMEOUT,
         "concurrent_fragment_downloads": 4,
         "ignoreerrors": "only_download" if o["playlist"] else False,
         "progress_hooks": [make_progress_hook(job)],
@@ -460,8 +497,7 @@ PP_STAGES = {
 
 def make_progress_hook(job: dict):
     def hook(d: dict) -> None:
-        if job["_cancel"].is_set():
-            raise Cancelled()
+        beat(job)
         info = d.get("info_dict") or {}
         with STATE.lock:
             if info.get("title"):
@@ -475,6 +511,12 @@ def make_progress_hook(job: dict):
                 job["stage"] = None
                 total = d.get("total_bytes") or d.get("total_bytes_estimate")
                 done = d.get("downloaded_bytes") or 0
+                now = time.time()
+                if done > job.get("_bytes", -1) or not job.get("_bytes_t"):
+                    job["_bytes"], job["_bytes_t"] = done, now
+                elif now - job["_bytes_t"] > SOFT_STALL:
+                    job["_bytes_t"] = None
+                    raise Stalled(f"no data for {SOFT_STALL}s")
                 job["progress"] = round(done * 100 / total, 1) if total else None
                 job["speed"] = d.get("speed")
                 job["eta"] = d.get("eta")
@@ -506,6 +548,32 @@ def collect_files(info: dict | None) -> list[str]:
     return [f for f in dict.fromkeys(files) if os.path.exists(f)]
 
 
+def job_events(job: dict):
+    """Recovery progress -> job fields shown by the UI."""
+    def on_event(kind: str, **d) -> None:
+        with STATE.lock:
+            job["_activity"] = time.time()
+            if kind == "attempt":
+                job["attempt"], job["steps"], job["recovery"] = d["n"], d["steps"], None
+                job["status"] = "starting"
+            elif kind == "failed":
+                job["attempts"].append(d)
+            elif kind == "wait":
+                job["status"] = "retrying"
+                job["recovery"] = {"action": "wait", "cls": d["cls"], "seconds": d["seconds"],
+                                   "until": time.time() + d["seconds"]}
+            elif kind == "step":
+                job["status"] = "updating" if d["step"] == "update" else "retrying"
+                job["recovery"] = {"action": d["step"], "cls": d["cls"], "browser": d.get("browser")}
+    return on_event
+
+
+def reset_attempt(job: dict) -> None:
+    with STATE.lock:
+        job.update(progress=0.0, speed=None, eta=None, total=None, stage=None, item=None,
+                   _activity=time.time(), _stalled=False, _bytes=-1, _bytes_t=None)
+
+
 def run_job(job: dict) -> None:
     with STATE.slots:
         if job["_cancel"].is_set():
@@ -514,35 +582,50 @@ def run_job(job: dict) -> None:
         with STATE.lock:
             job["status"] = "starting"
         has_ffmpeg = shutil.which("ffmpeg") is not None
+
+        def attempt(extra: dict):
+            reset_attempt(job)
+            with ytdlp().YoutubeDL({**build_opts(job, has_ffmpeg), **extra}) as ydl:
+                info = ydl.extract_info(job["url"], download=True)
+            files = collect_files(info)
+            if not files and not job["_cancel"].is_set():
+                with STATE.lock:
+                    errors = [e["msg"] for e in job["log"]
+                              if e["level"] == "error" and e.get("attempt") == job["attempt"]]
+                # nothing produced: hand the last error to the recovery, it decides what to try next
+                raise recovery.AttemptError(errors[-1] if errors else "")
+            return info, files
+
         try:
             STATE.output_dir.mkdir(parents=True, exist_ok=True)
             if job["options"].get("filename"):
                 with STATE.lock:
                     job["options"]["filename"] = unique_stem(job_dir(job["options"]), job["options"]["filename"])
-            with yt_dlp.YoutubeDL(build_opts(job, has_ffmpeg)) as ydl:
-                info = ydl.extract_info(job["url"], download=True)
-            files = collect_files(info)
+            (info, files), strat, _ = RECOVERY.run(job["url"], attempt, on_event=job_events(job),
+                                                  cancelled=job["_cancel"].is_set)
             with STATE.lock:
-                job["files"] = files
+                job["files"], job["steps"], job["recovery"] = files, strat.labels(), None
                 if info and info.get("title") and job["title"] == job["url"]:
                     job["title"] = info["title"]
                 if job["_cancel"].is_set():
                     job["status"] = "cancelled"
-                elif not files:
-                    errors = [entry["msg"] for entry in job["log"] if entry["level"] == "error"]
-                    job["status"] = "error"
-                    if errors:
-                        job["error"] = errors[-1]
-                    else:
-                        job["error_code"] = "no_file"
                 else:
                     job["status"] = "done"
                     job["progress"] = 100.0
-                    if any(entry["level"] == "error" for entry in job["log"]):
+                    if any(e["level"] == "error" and e.get("attempt") == job["attempt"] for e in job["log"]):
                         job["error_code"] = "partial_fail"
-        except Cancelled:
-            job["status"] = "cancelled"
-        except Exception as exc:  # DownloadError & co
+        except RecoveryFailed as exc:
+            with STATE.lock:
+                job["recovery"] = None
+                if exc.cls == "cancelled" or job["_cancel"].is_set():
+                    job["status"] = "cancelled"
+                elif isinstance(exc.original, recovery.AttemptError) and not str(exc.original):
+                    job["status"], job["error_code"] = "error", "no_file"
+                else:
+                    job["status"] = "error"
+                    job["error"] = clean_error(exc.original)
+                    job["error_class"], job["error_status"] = exc.cls, exc.status
+        except Exception as exc:  # outside yt-dlp (folder creation…)
             with STATE.lock:
                 job["status"] = "cancelled" if job["_cancel"].is_set() else "error"
                 job["error"] = clean_error(exc)
@@ -557,6 +640,19 @@ def run_job(job: dict) -> None:
                     "id": job["id"], "title": job["title"], "url": job["url"],
                     "mode": job["options"]["mode"], "files": job["files"], "date": job["finished"],
                 })
+
+
+def watchdog() -> None:
+    """Flags jobs where yt-dlp shows no sign of life; the next heartbeat raises Stalled.
+    Post-processing (ffmpeg) is left alone: converting a long file can be silent for a while."""
+    while True:
+        time.sleep(5)
+        now = time.time()
+        with STATE.lock:
+            for job in STATE.jobs.values():
+                if job["status"] in ("starting", "downloading") and now - job.get("_activity", now) > HARD_STALL:
+                    job["_stalled"] = True
+                    job["_activity"] = now
 
 
 def validate_options(body: dict) -> dict:
@@ -584,8 +680,9 @@ def create_job(url: str, options: dict, title: str | None = None) -> dict:
         "options": options, "status": "queued", "stage": None, "progress": 0.0,
         "speed": None, "eta": None, "total": None, "item": None,
         "files": [], "error": None, "error_code": None, "log": [],
+        "attempt": 1, "steps": [], "attempts": [], "recovery": None, "error_class": None, "error_status": None,
         "created": time.time(), "finished": None,
-        "_cancel": threading.Event(),
+        "_cancel": threading.Event(), "_activity": time.time(),
     }
     with STATE.lock:
         STATE.jobs[job["id"]] = job
@@ -844,7 +941,12 @@ class Handler(BaseHTTPRequestHandler):
             url = str(body.get("url", "")).strip()
             if not url:
                 raise AppError("missing_url")
-            return self._send_json(probe(url))
+            try:
+                return self._send_json(probe(url))
+            except RecoveryFailed as exc:
+                return self._send_json({"error": clean_error(exc.original), "code": "recovery_failed",
+                                        "error_class": exc.cls, "status": exc.status,
+                                        "attempts": exc.attempts}, 422)
 
         if route == "/api/download":
             urls = body.get("urls") or [body.get("url")]
@@ -920,15 +1022,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"path": str(dst)})
 
         if route == "/api/config":
-            out = str(body.get("output_dir", "")).strip()
-            if not out:
-                raise AppError("missing_folder")
-            path = Path(out).expanduser()
-            path.mkdir(parents=True, exist_ok=True)
+            changes: dict = {}
+            if "output_dir" in body:
+                out = str(body.get("output_dir") or "").strip()
+                if not out:
+                    raise AppError("missing_folder")
+                path = Path(out).expanduser()
+                path.mkdir(parents=True, exist_ok=True)
+                changes["output_dir"] = str(path.resolve())
+            for key in ("auto_update", "auto_cookies"):
+                if key in body:
+                    changes[key] = bool(body[key])
+            if "cookies_browser" in body:
+                browser = str(body["cookies_browser"])
+                if browser != "auto" and browser not in recovery.BROWSERS:
+                    raise AppError("invalid_browser")
+                changes["cookies_browser"] = browser
             with STATE.lock:
-                STATE.config["output_dir"] = str(path.resolve())
+                STATE.config.update(changes)
                 STATE.save_config()
             return self._send_json(tools_status())
+
+        if route == "/api/sites/clear":
+            RECOVERY.forget_sites()
+            return self._send_json({"ok": True})
 
         if route == "/api/open":
             target = body.get("path")
@@ -943,13 +1060,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True})
 
         if route == "/api/update":
-            res = subprocess.run(
-                [sys.executable, "-m", "pip", "install", "-U", "yt-dlp[default]"],
-                capture_output=True, text=True, timeout=300,
-            )
-            out = (res.stdout + res.stderr).strip().splitlines()[-6:]
-            return self._send_json({"ok": res.returncode == 0, "output": "\n".join(out),
-                                    "restart": res.returncode == 0})
+            # nightly + all extras (curl_cffi included); hot reload when no download is running
+            res = RECOVERY.update(nightly=True, full=True)
+            return self._send_json({**res, "restart": res["changed"] and not res["reloaded"]})
 
         raise AppError("not_found", 404)
 
@@ -1012,6 +1125,7 @@ def main() -> None:
     args = ap.parse_args()
 
     refresh_path()
+    threading.Thread(target=watchdog, daemon=True).start()
     Handler.extra_origins = set(args.allow_origin)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.daemon_threads = True

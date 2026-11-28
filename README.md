@@ -35,7 +35,8 @@ Your files go to the **Downloads › dlp-deck** folder. The **Show** button open
 
 - If a yellow banner says something is missing (ffmpeg or Deno), click **Install…**. dlp-deck shows what it is about to install and waits for your OK.
 - Paste several links (one per line) to download them all at once, or tick **Whole playlist** for a playlist.
-- If a site suddenly stops working, go to **Settings** and click **Update yt-dlp**, then restart dlp-deck.
+- When a download fails, dlp-deck tries to fix it by itself: it retries, poses as a real browser, uses your browser's cookies, updates yt-dlp. If nothing works, it tells you why in plain words.
+- You can turn these automatic fixes on or off in **Settings › Automatic recovery**.
 - The flag at the top right switches between English and French.
 
 ## Disclaimer
@@ -54,8 +55,37 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 - **Suggested file name**: noise like "(Official Video)" or "[Lyrics]" is stripped, `Artist - Title` is used when the site provides it, and `(2)`, `(3)`… is appended instead of overwriting.
 - Playlists saved in their own subfolder and numbered.
 - Download queue (2 in parallel) with progress, speed, time left and cancel. Built-in player, rename, history.
+- **Automatic recovery** when a download fails (see below), with the reason shown in plain words when nothing works.
+- **Site fixes**: small patches for sites still broken in yt-dlp, applied as yt-dlp plugins.
 - Output in `~/Downloads/dlp-deck/Videos` and `.../Music` (`Vidéos` / `Musique` on a French system). The folder can be changed in the settings.
 - The UI works offline: no CDN, no external fonts, no telemetry. Only the downloads need the network.
+
+## Automatic recovery
+
+Every failure is sorted into a class from the yt-dlp exception (HTTP status, error type), then the next useful fix for that class is tried:
+
+| Class | Example | What dlp-deck does |
+|---|---|---|
+| `network` | timeout, connection reset, HTTP 5xx, no data for 2 min | retries after 3 s, then 10 s |
+| `rate_limited` | HTTP 429 | waits 20 s once, then impersonation, cookies |
+| `blocked` | HTTP 400 / 401 / 403, Cloudflare | impersonation → cookies → nightly update → generic extractor |
+| `login` | "Sign in to confirm…", age gate | browser cookies, then impersonation |
+| `extractor` | "Unable to extract…", no formats | nightly update → impersonation → generic extractor |
+| `unavailable`, `geo`, `unsupported`, `ffmpeg`, `disk` | removed video, geo-block… | stops at once and explains |
+
+- **Impersonation** uses yt-dlp's `--impersonate chrome` (needs `curl_cffi`, installed by the launchers and by **Update yt-dlp**).
+- **Cookies** come from the first browser whose cookies can be read (Firefox first: recent Chrome on Windows encrypts them in a way yt-dlp cannot read). The browser can be forced in the settings.
+- **Nightly update**: `pip install -U --pre yt-dlp`, at most once a day, only when no other download is running, then yt-dlp is reloaded without restarting the server.
+- What worked is remembered per site in `data/sites.json`, so the next link from that site starts with it (the generic extractor is never remembered). **Settings › Forget** clears it.
+- A watchdog retries downloads that stop moving (no new bytes for 2 min, or no sign of life from yt-dlp for 4 min).
+
+## Site fixes
+
+`site_fixes/yt_dlp_plugins/extractor/dlpdeck_fixes.py` is a yt-dlp extractor plugin, put on `sys.path` by the server. Each fix subclasses the built-in extractor with `plugin_name`, so yt-dlp uses it instead, and only changes what is still broken upstream: once yt-dlp ships its own fix, the patch has nothing left to do and can be removed.
+
+| Site | Problem | Upstream |
+|---|---|---|
+| Beeg | the API answers HTTP 400 to ids with leading zeros (`beeg.com/-0882…`), title moved | yt-dlp issue #17680, PRs #15783 / #14210 |
 
 ## Requirements
 
@@ -82,12 +112,14 @@ If none is available, the window lists the commands to copy into a terminal and 
 ## Install from git
 
 ```bash
-git clone https://github.com/mattr13000/dlp-deck.git
-cd dlp-deck
+git clone https://github.com/mattr13000/dlp-deck-video-extractor.git
+cd dlp-deck-video-extractor
 ./start.sh        # or start.bat on Windows
 ```
 
-The first run creates a `.venv/` virtual environment and installs `yt-dlp[default]`. Later runs no longer need the network to start.
+The first run creates a `.venv/` virtual environment and installs `yt-dlp[default]`, plus `curl_cffi` when the platform has it. Dependencies are installed again only when `requirements.txt` changes, so later runs no longer need the network to start.
+
+Tests: `python -m unittest discover tests`.
 
 Options:
 
@@ -116,14 +148,16 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 
 | Method | Route | Body / response |
 |---|---|---|
-| GET | `/api/status` | versions, ffmpeg, JS runtimes, OS language, output folder |
-| POST | `/api/info` | `{url}` → title, thumbnail, duration, playlist, suggested name |
+| GET | `/api/status` | versions, ffmpeg, JS runtimes, impersonation, OS language, output folder, recovery settings |
+| POST | `/api/info` | `{url}` → title, thumbnail, duration, playlist, suggested name, `recovery` (fixes used). On failure: 422 `{error, error_class, status, attempts}` |
 | POST | `/api/download` | `{urls: [...], mode: "video" \| "audio", quality, container, audio_format, audio_quality, playlist, embed_thumbnail, filename}` |
-| GET | `/api/jobs` | current downloads |
+| GET | `/api/jobs` | current downloads, with `attempt`, `steps`, `recovery` (fix in progress), `attempts`, `error_class` |
 | POST | `/api/jobs/<id>/cancel` | cancel a download |
 | POST | `/api/rename` | `{path, name}` → rename a downloaded file |
 | GET | `/api/history` | history |
-| POST | `/api/config` | `{output_dir}` |
+| POST | `/api/config` | any of `{output_dir, auto_update, auto_cookies, cookies_browser}` |
+| POST | `/api/sites/clear` | forget the fixes remembered per site |
+| POST | `/api/update` | yt-dlp nightly + extras, hot reload when idle → `{ok, changed, reloaded, restart}` |
 | GET | `/file?path=...` | serves a downloaded file (Range requests supported) |
 | GET | `/api/setup` | dependencies, install options for this OS, install progress |
 | POST | `/api/setup/install` | `{tool, option}` → runs one of the commands from `installers.json` |
@@ -135,17 +169,21 @@ Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that langua
 - The server only listens on `127.0.0.1`, never on the local network.
 - `Host` (against DNS rebinding) and `Origin` headers are checked, so a website open in the browser cannot drive the tool.
 - Only files from the output folder or the history are served, and file names are sanitized (a `../` cannot move a file out of its folder).
+- Browser cookies are only read when a site blocks or asks to log in, are only sent to that site (normal cookie rules), and this can be turned off in the settings.
 - The installer can only run the commands listed in [`installers.json`](installers.json), picked by tool and option index. The page never sends a command, and every install needs the user's confirmation.
 
 ## Project layout
 
 ```
 server.py          HTTP server + yt-dlp logic (Python standard library, plus yt-dlp)
+recovery.py        error classification, automatic fixes, per-site memory, nightly update + reload
+site_fixes/        yt-dlp extractor plugins patching sites still broken upstream
 static/index.html  interface (vanilla HTML/CSS/JS, single file, EN/FR string catalog)
+tests/             unit tests (python -m unittest discover tests)
 installers.json    install commands offered for ffmpeg and Deno, per OS
 start.sh           launcher for macOS / Linux
 start.bat          launcher for Windows
-data/              config.json + history.json, created on first run (git-ignored)
+data/              config.json, history.json, sites.json, update.json (git-ignored)
 ```
 
 ## License
