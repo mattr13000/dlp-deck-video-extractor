@@ -107,7 +107,7 @@ class PartialFilesTest(unittest.TestCase):
         self.srv = SimpleNamespace(
             STATE=mod("dlp_deck.core.state").STATE, TMP_NAME=settings.TMP_NAME, AppError=mod("dlp_deck.core.errors").AppError,
             validate_options=mod("dlp_deck.downloads.options").validate_options, new_job=mod("dlp_deck.downloads.job").new_job,
-            create_job=actions.create_job, resume_job=actions.resume_job, busy=actions.busy,
+            create_job=actions.create_job, start_downloads=actions.start_downloads, resume_job=actions.resume_job, busy=actions.busy,
             save_pending=partial.save_pending, drop_pending=partial.drop_pending, restore_pending=partial.restore_pending)
         self.app = app
 
@@ -189,6 +189,19 @@ class PartialFilesTest(unittest.TestCase):
         srv.drop_pending(job)
         self.assertFalse(Path(job["_tmp"]).exists())
         self.assertEqual(self.pending(), {})
+
+    def test_recovery_statuses_count_as_running(self):
+        srv = self.srv
+        job = srv.new_job("https://example.com/v", srv.validate_options({}))
+        srv.STATE.jobs[job["id"]] = job
+        for status in ("retrying", "updating"):
+            job["status"] = status
+            self.assertTrue(srv.busy(), status)
+            with self.assertRaises(srv.AppError) as ctx:
+                srv.start_downloads({"urls": ["https://example.com/v"]})
+            self.assertEqual((ctx.exception.key, ctx.exception.status), ("already_running", 409))
+        job["status"] = "error"
+        self.assertFalse(srv.busy())
 
 
 if __name__ == "__main__":

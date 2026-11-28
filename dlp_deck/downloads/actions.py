@@ -8,7 +8,7 @@ from dlp_deck.core.errors import AppError
 from dlp_deck.core.settings import MAX_URLS_PER_REQUEST
 from dlp_deck.core.state import STATE
 from dlp_deck.dependencies.installer import installs_running
-from dlp_deck.downloads.job import ACTIVE, IN_PROGRESS, WITH_PARTIAL_FILES, new_job, public
+from dlp_deck.downloads.job import RUNNING, WITH_PARTIAL_FILES, new_job, public
 from dlp_deck.downloads.options import validate_options
 from dlp_deck.downloads.partial_files import drop_pending, temp_size
 from dlp_deck.downloads.runner import run_job
@@ -33,7 +33,7 @@ def start_downloads(body: dict) -> dict:
     options = validate_options(body)
     title = body.get("title") if len(urls) == 1 else None
     with STATE.lock:   # never the same link twice at once: both would write the same file
-        active = {(j["url"], j["options"]["mode"]) for j in STATE.jobs.values() if j["status"] in ACTIVE}
+        active = {(j["url"], j["options"]["mode"]) for j in STATE.jobs.values() if j["status"] in RUNNING}
     fresh = [u for u in dict.fromkeys(urls) if (u, options["mode"]) not in active][:MAX_URLS_PER_REQUEST]
     if not fresh:
         raise AppError("already_running", 409)
@@ -63,7 +63,7 @@ def resume_job(job: dict) -> dict:
         if job["status"] not in WITH_PARTIAL_FILES:
             raise AppError("job_running", 409)
         if any(j["url"] == job["url"] and j["options"]["mode"] == job["options"]["mode"] and j is not job
-               and j["status"] in IN_PROGRESS for j in STATE.jobs.values()):
+               and j["status"] in RUNNING for j in STATE.jobs.values()):
             raise AppError("already_running", 409)
         job.update(status="queued", cancelling=False, interrupted=None, error=None, error_code=None,
                    error_class=None, error_status=None, attempts=[], log=[], files=[], finished=None,
@@ -94,4 +94,4 @@ def clear_finished() -> None:
 def busy() -> bool:
     """Work that a stop would lose: downloads and installs in progress."""
     with STATE.lock:
-        return any(j["status"] in ACTIVE for j in STATE.jobs.values()) or installs_running()
+        return any(j["status"] in RUNNING for j in STATE.jobs.values()) or installs_running()
