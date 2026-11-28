@@ -235,6 +235,18 @@ class ClaimTest(unittest.TestCase):
         finally:
             r.close()
 
+    def test_busy_older_is_kept_when_stdin_says_tty_but_is_empty(self):
+        # Windows: stdin redirected from NUL reports isatty() == True, but input() hits end of file
+        r = Running(busy=lambda: True)
+        try:
+            stdin = mock.Mock(isatty=lambda: True)
+            with mock.patch.object(sys, "stdin", stdin), mock.patch("builtins.input", side_effect=EOFError),                     self.assertRaises(SystemExit) as ctx:
+                self.claimer(r, version="newer").claim()
+            self.assertIn("work in progress", str(ctx.exception.code))
+            self.assertEqual(r.stops, [])
+        finally:
+            r.close()
+
     def test_other_app_or_program(self):
         r = Running(app="other")
         try:
