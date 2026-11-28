@@ -90,6 +90,18 @@ class Running:
             self.tmp.cleanup()
 
 
+class ExclusivePortTest(unittest.TestCase):
+    def test_second_server_cannot_share_the_port(self):
+        a = localserver.Server(("127.0.0.1", 0), BaseHTTPRequestHandler)
+        try:
+            with self.assertRaises(OSError):
+                localserver.Server(("127.0.0.1", a.server_address[1]), BaseHTTPRequestHandler)
+        finally:
+            a.server_close()
+        b = localserver.Server(("127.0.0.1", a.server_address[1]), BaseHTTPRequestHandler)   # free again
+        b.server_close()
+
+
 class GitHeadTest(unittest.TestCase):
     def test_loose_packed_and_detached(self):
         with tempfile.TemporaryDirectory() as d:
