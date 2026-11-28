@@ -56,6 +56,7 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 - Playlists saved in their own subfolder and numbered.
 - Download queue (2 in parallel) with progress, speed, time left and cancel. Built-in player, rename, history.
 - **Automatic recovery** when a download fails (see below), with the reason shown in plain words when nothing works.
+- **Copy logs** button on failed downloads and analyses: a plain-text report (versions, error class, attempts, log, no local paths) ready to paste in an issue.
 - **Site fixes**: small patches for sites still broken in yt-dlp, applied as yt-dlp plugins.
 - Output in `~/Downloads/dlp-deck/Videos` and `.../Music` (`Vidéos` / `Musique` on a French system). The folder can be changed in the settings.
 - The UI works offline: no CDN, no external fonts, no telemetry. Only the downloads need the network.

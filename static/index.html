@@ -109,6 +109,8 @@
   .probe-err { margin-top: 14px; padding: 12px; border: 1px solid #5a2c33; background: #22121580; border-radius: 10px; }
   .probe-err strong { color: var(--err); font-weight: 600; }
   .probe-err .hint { margin-top: 6px; }
+  .probe-err .head { display: flex; gap: 10px; align-items: flex-start; }
+  .probe-err .head > div { flex: 1; min-width: 0; }
   .bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
   .bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
   .bar.indet > i { width: 30% !important; animation: slide 1.2s infinite ease-in-out; }
@@ -371,7 +373,7 @@ const I18N = {
     install: "Install…", installed: "installed", not_installed: "not installed",
     install_title: name => `Install ${name}`, installing: name => `Installing ${name}…`,
     detected_os: os => `Detected system: ${os}`, will_run: "This command will run on your computer:",
-    choose_method: "Install method:", copy: "Copy", copied: "Copied", run_install: "Install",
+    choose_method: "Install method:", copy: "Copy", copied: "Copied", run_install: "Install", copy_logs: "Copy logs",
     no_manager: "No compatible package manager found on this computer. Run one of these commands in a terminal, or install it manually:",
     manual_link: "Manual install guide", missing_bins: b => `missing: ${b}`,
     bg_note: "You can close this window, the installation keeps running.",
@@ -440,7 +442,7 @@ const I18N = {
     install: "Installer…", installed: "installé", not_installed: "absent",
     install_title: name => `Installer ${name}`, installing: name => `Installation de ${name}…`,
     detected_os: os => `Système détecté : ${os}`, will_run: "Cette commande va être lancée sur ton ordinateur :",
-    choose_method: "Méthode d'installation :", copy: "Copier", copied: "Copié", run_install: "Installer",
+    choose_method: "Méthode d'installation :", copy: "Copier", copied: "Copié", run_install: "Installer", copy_logs: "Copier les logs",
     no_manager: "Aucun gestionnaire de paquets compatible trouvé sur cet ordinateur. Lance une de ces commandes dans un terminal, ou installe-le à la main :",
     manual_link: "Guide d'installation manuelle", missing_bins: b => `manque : ${b}`,
     bg_note: "Tu peux fermer cette fenêtre, l'installation continue.",
@@ -512,9 +514,37 @@ const fmtTime = s => { if (s == null) return ""; s = Math.round(s); const h = Ma
 const baseName = p => p.split(/[\\/]/).pop();
 const fileUrl = (p, dl) => `/file?path=${encodeURIComponent(p)}${dl ? "&dl=1" : ""}`;
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast(t("copied")); }
-  catch { prompt("", text); }
+  try { await navigator.clipboard.writeText(text); }
+  catch {   // older browsers / no clipboard permission: classic fallback keeps the line breaks
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove();
+    if (!ok) return prompt("", text);
+  }
+  toast(t("copied"));
 }
+
+// Plain-text error report (English, to paste in an issue or a chat). No local paths.
+function errorReport({ url, options, error, error_class, error_status, error_code, attempts, log }) {
+  const o = options || {};
+  const lines = [
+    "dlp-deck error report",
+    `Date: ${new Date().toISOString()}`,
+    `URL: ${url}`,
+    o.mode ? `Options: ${o.mode === "audio" ? `audio ${o.audio_format}` : `video ${o.quality} ${o.container}`}${o.playlist ? " playlist" : ""}` : null,
+    `yt-dlp ${status.ytdlp || "?"} · Python ${status.python || "?"} · ${status.os || "?"} · ffmpeg ${status.ffmpeg ? "yes" : "no"} · impersonation ${status.impersonate ? "yes" : "no"}`,
+    "",
+    `Error class: ${error_class || error_code || "-"}${error_status ? ` (HTTP ${error_status})` : ""}`,
+    `Error: ${error || "-"}`,
+  ];
+  if (attempts?.length) lines.push("", "Attempts:", ...attempts.map(a =>
+    `#${a.n} [${a.steps?.length ? a.steps.join(" + ") : "plain"}] -> ${a.cls}${a.status ? " " + a.status : ""}\n   ${a.error}`));
+  if (log?.length) lines.push("", "Log:", ...log.map(l => `[${l.level}]${l.attempt ? ` #${l.attempt}` : ""} ${l.msg}`));
+  return lines.filter(l => l !== null).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+let jobsById = {}, probeError = null;
+const copyLogsBtn = attr => `<button class="btn small ghost" ${attr}>${esc(t("copy_logs"))}</button>`;
 
 const BROWSER_NAMES = { firefox: "Firefox", chrome: "Chrome", chromium: "Chromium", edge: "Edge", brave: "Brave",
   opera: "Opera", vivaldi: "Vivaldi", safari: "Safari", whale: "Whale" };
@@ -733,7 +763,9 @@ function showProbeError(e) {
   const d = e.data || {}, box = $("#probe-err");
   if (!d.error_class) { box.hidden = true; return toast(e.message, true); }
   const tried = (d.attempts || []).map(a => stepsText(a.steps));
-  box.innerHTML = errorClassHtml(d.error_class, d.status, d.error)
+  probeError = { url: $("#urls").value.trim(), error: d.error, error_class: d.error_class,
+                 error_status: d.status, attempts: d.attempts };
+  box.innerHTML = `<div class="head"><div>${errorClassHtml(d.error_class, d.status, d.error)}</div>${copyLogsBtn("data-copy-probe")}</div>`
     + (tried.length > 1 ? `<div class="hint">${esc(t("tried", tried.join(" → ")))}</div>` : "");
   box.hidden = false;
 }
@@ -787,6 +819,7 @@ function renderJobs(jobs) {
   const active = jobs.filter(j => !["done", "error", "cancelled"].includes(j.status)).length;
   $("#c-queue").textContent = jobs.length ? ` ${active ? active + "/" : ""}${jobs.length}` : "";
   if (!jobs.length) { $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`; return; }
+  jobsById = Object.fromEntries(jobs.map(j => [j.id, j]));
   $("#queue").innerHTML = jobs.map(j => {
     const running = ["starting", "downloading", "processing", "retrying", "updating"].includes(j.status);
     const indet = ["starting", "processing", "retrying", "updating"].includes(j.status) || (j.status === "downloading" && j.progress == null);
@@ -812,6 +845,7 @@ function renderJobs(jobs) {
     return `<div class="job">
       <div class="head"><span class="badge ${j.status}">${esc(t("status." + j.status))}</span>
         <span class="title" title="${esc(j.url)}">${esc(j.title)}</span>
+        ${j.status === "error" || j.error_code === "partial_fail" ? copyLogsBtn(`data-copy-log="${j.id}"`) : ""}
         ${running || j.status === "queued" ? `<button class="btn small ghost" data-cancel="${j.id}">${esc(t("cancel"))}</button>` : ""}</div>
       ${current}
       ${running || j.status === "queued" ? `<div class="bar ${indet ? "indet" : ""}"><i style="width:${j.progress || 0}%"></i></div>` : ""}
@@ -944,11 +978,13 @@ $("#in-body").addEventListener("click", e => {
   if (a === "choose") { inChoose = true; renderInstall(); }
 });
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy]");
+  const el = e.target.closest("[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
   if (!el) return;
   const d = el.dataset;
   if (d.install) openInstall(d.install);
   else if (d.copy) copyText(d.copy);
+  else if (d.copyLog) { if (jobsById[d.copyLog]) copyText(errorReport(jobsById[d.copyLog])); }
+  else if ("copyProbe" in d) { if (probeError) copyText(errorReport(probeError)); }
   else if (d.rename) openRename(d.rename);
   else if (d.play) play(d.play);
   else if (d.reveal) api("/api/open", { path: d.reveal }).catch(err => toast(err.message, true));
