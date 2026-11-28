@@ -182,6 +182,9 @@ class LocalServer:
         if other is None:
             return
         name = self.app
+        if other == "legacy":
+            sys.exit(f"An older {name} without /api/health holds port {self.port}: it cannot be replaced by itself.\n"
+                     f"Close its window (or end its python process) once its downloads are done, then start again.")
         if other == "foreign" or other.get("app") != name:
             what = f"an older {name}, or another program" if other == "foreign" else str(other.get("app"))
             sys.exit(f"Port {self.port} is already used ({what}).\n"
@@ -209,13 +212,13 @@ class LocalServer:
         sys.exit(f"The older {name} (pid {other.get('pid')}) did not stop. Close its window, then start again.")
 
     def probe(self):
-        """None = port free; 'foreign' = something without /api/health; else its health."""
+        """None = port free; 'legacy' = this app before localserver; 'foreign' = another program; else its health."""
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/health", timeout=1.5) as r:
                 data = json.loads(r.read())
                 return data if isinstance(data, dict) and "app" in data else "foreign"
-        except urllib.error.HTTPError:
-            return "foreign"
+        except urllib.error.HTTPError as exc:   # answers, but without /api/health
+            return "legacy" if (exc.headers.get("Server") or "").startswith(self.app + "/") else "foreign"
         except (OSError, ValueError):
             import socket
             with socket.socket() as s:
