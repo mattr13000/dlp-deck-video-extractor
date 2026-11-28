@@ -9,7 +9,7 @@
   :root {
     --bg: #0e1014; --panel: #161920; --panel-2: #1c2029; --line: #272c37;
     --text: #e8eaf0; --muted: #8b92a3; --accent: #7cf2c4; --accent-ink: #062a1d;
-    --warn: #ffcf6e; --err: #ff7a85; --info: #8ab4ff;
+    --warn: #ffcf6e; --err: #ff7a85; --info: #8ab4ff; --cancel: #ff9f43;
     --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -103,6 +103,9 @@
   .badge.done { color: var(--accent); } .badge.error { color: var(--err); }
   .badge.downloading, .badge.processing, .badge.starting { color: var(--info); }
   .badge.retrying, .badge.updating { color: var(--warn); }
+  .badge.cancelling { color: var(--cancel); }
+  .bar.cancelling > i { background: var(--cancel); }
+  .bar.cancelling.indet > i { animation: none; width: 100% !important; opacity: .5; }
   .recov { color: var(--warn); font-size: 13px; margin-top: 6px; }
   .fixed { color: var(--accent); }
   .err-detail { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-top: 4px; word-break: break-word; }
@@ -235,8 +238,8 @@
 
     <div class="row top">
       <span class="hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> <span data-i18n="to_start"></span></span>
+      <span class="hint" id="probe-status"></span>
       <div class="spacer"></div>
-      <button class="btn" id="btn-probe" data-i18n="analyze"></button>
       <button class="btn primary" id="btn-dl" data-i18n="download"></button>
     </div>
   </section>
@@ -351,7 +354,9 @@ const I18N = {
     playlist_items: n => `Playlist · ${n} items`, max_res: h => `max ${h}p`,
     left: "left", log: "Log", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `video ${q} ${c}`, max: "max",
     status: { queued: "queued", starting: "starting", downloading: "downloading", processing: "processing",
-              retrying: "retrying", updating: "updating", done: "done", error: "error", cancelled: "cancelled" },
+              retrying: "retrying", updating: "updating", done: "done", error: "error", cancelled: "cancelled",
+              cancelling: "cancelling" },
+    cancelling_btn: "Cancelling…", leave_confirm: "Downloads are in progress: closing the last dlp-deck page stops them.",
     attempt_n: n => `attempt ${n}`, plain: "normal", analyzing_long: "Analyzing… (trying fixes)",
     step: { impersonate: "browser impersonation", cookies: b => `${b} cookies`, generic: "generic extractor", update: "yt-dlp update" },
     recovery: { wait: s => `Network problem: new try in ${s} s…`, rate_wait: s => `The site limits requests: new try in ${s} s…`,
@@ -428,7 +433,9 @@ const I18N = {
     playlist_items: n => `Playlist · ${n} éléments`, max_res: h => `max ${h}p`,
     left: "restant", log: "Journal", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `vidéo ${q} ${c}`, max: "max",
     status: { queued: "en attente", starting: "démarrage", downloading: "téléchargement", processing: "traitement",
-              retrying: "nouvel essai", updating: "mise à jour", done: "terminé", error: "erreur", cancelled: "annulé" },
+              retrying: "nouvel essai", updating: "mise à jour", done: "terminé", error: "erreur", cancelled: "annulé",
+              cancelling: "annulation" },
+    cancelling_btn: "Annulation…", leave_confirm: "Des téléchargements sont en cours : fermer la dernière page de dlp-deck les arrête.",
     attempt_n: n => `essai ${n}`, plain: "normal", analyzing_long: "Analyse… (essai de solutions)",
     step: { impersonate: "imitation navigateur", cookies: b => `cookies ${b}`, generic: "extracteur générique", update: "mise à jour yt-dlp" },
     recovery: { wait: s => `Problème réseau : nouvel essai dans ${s} s…`, rate_wait: s => `Le site limite les requêtes : nouvel essai dans ${s} s…`,
@@ -609,12 +616,13 @@ function setMode(m) {
 // ───────────── server link ─────────────
 // The page keeps an EventSource open: the server stops 1 s after its last page closes, and pushes
 // its health (version, code changed, update available). A new "started" means a new server: reload.
+let leaving = false;   // set before a reload we start ourselves: no "leave the page?" prompt
 let server = null, srvFails = 0, srvOld = false, restarting = false;
 function connectServer() {
   const es = new EventSource("/api/events");
   es.addEventListener("health", e => {
     const h = JSON.parse(e.data);
-    if (server && h.started !== server.started) { location.reload(); return; }
+    if (server && h.started !== server.started) { leaving = true; location.reload(); return; }
     server = h; srvFails = 0; srvOld = false; restarting = false; renderServer();
   });
   es.onerror = () => {
@@ -825,25 +833,37 @@ function showProbeError(e) {
   const tried = (d.attempts || []).map(a => stepsText(a.steps));
   probeError = { url: $("#urls").value.trim(), error: d.error, error_class: d.error_class,
                  error_status: d.status, attempts: d.attempts };
-  box.innerHTML = `<div class="head"><div>${errorClassHtml(d.error_class, d.status, d.error)}</div>${copyLogsBtn("data-copy-probe")}</div>`
+  box.innerHTML = `<div class="head"><div>${errorClassHtml(d.error_class, d.status, d.error)}</div>
+    <button class="btn small" data-reprobe>${esc(t("retry"))}</button>${copyLogsBtn("data-copy-probe")}</div>`
     + (tried.length > 1 ? `<div class="hint">${esc(t("tried", tried.join(" → ")))}</div>` : "");
   box.hidden = false;
+}
+// Analysis starts by itself when the box holds a single link (pasted or typed); Retry forces it again.
+let probedUrl = null, probeTimer = null, pasted = false;
+function autoProbe(delay) {
+  clearTimeout(probeTimer);
+  probeTimer = setTimeout(() => {
+    const urls = urlsFromInput();
+    if (urls.length === 1 && (urls[0] !== probedUrl || (!lastProbe && $("#probe-err").hidden))) probe();
+  }, delay);
 }
 async function probe() {
   const [url] = urlsFromInput();
   if (!url) return toast(t("paste_first"), true);
-  const btn = $("#btn-probe"); btn.disabled = true; btn.textContent = t("analyzing");
+  probedUrl = url;
+  const st = $("#probe-status"); st.textContent = "· " + t("analyzing");
   $("#probe-err").hidden = true;
-  const slow = setTimeout(() => { btn.textContent = t("analyzing_long"); }, 6000);
+  const slow = setTimeout(() => { st.textContent = "· " + t("analyzing_long"); }, 6000);
   try {
     const info = await api("/api/info", { url });
+    if (urlsFromInput()[0] !== url) return;   // the link changed meanwhile: this result is stale
     lastProbe = { url, info };
     showProbe(info);
     if (info.is_playlist) $("#playlist").checked = true;
     $("#filename").value = info.suggested_name || "";
     updateNameField();
-  } catch (e) { $("#preview").classList.remove("show"); showProbeError(e); }
-  finally { clearTimeout(slow); btn.disabled = false; btn.textContent = t("analyze"); }
+  } catch (e) { if (urlsFromInput()[0] === url) { $("#preview").classList.remove("show"); showProbeError(e); } }
+  finally { clearTimeout(slow); if (probedUrl === url) st.textContent = ""; }
 }
 
 // ───────────── download ─────────────
@@ -878,11 +898,12 @@ function fileRow(p, exists = true) {
 function renderJobs(jobs) {
   const active = jobs.filter(j => !["done", "error", "cancelled"].includes(j.status)).length;
   $("#c-queue").textContent = jobs.length ? ` ${active ? active + "/" : ""}${jobs.length}` : "";
-  if (!jobs.length) { $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`; return; }
+  if (!jobs.length) { jobsById = {}; $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`; return; }
   jobsById = Object.fromEntries(jobs.map(j => [j.id, j]));
   $("#queue").innerHTML = jobs.map(j => {
     const running = ["starting", "downloading", "processing", "retrying", "updating"].includes(j.status);
     const indet = ["starting", "processing", "retrying", "updating"].includes(j.status) || (j.status === "downloading" && j.progress == null);
+    const cancelling = j.cancelling && running, badge = cancelling ? "cancelling" : j.status;
     const sub = [];
     if (j.item) sub.push(`#${j.item}`);
     if (j.stage) sub.push(t("stage." + j.stage));
@@ -903,12 +924,12 @@ function renderJobs(jobs) {
     const current = j.current && j.current !== j.title && o.playlist ? `<div class="hint" style="margin-top:4px">${esc(j.current)}</div>` : "";
     const logs = j.log?.length ? `<details class="log"><summary>${esc(t("log"))} (${j.log.length})</summary><pre>${esc(j.log.map(l => `[${l.level}] ${l.msg}`).join("\n"))}</pre></details>` : "";
     return `<div class="job">
-      <div class="head"><span class="badge ${j.status}">${esc(t("status." + j.status))}</span>
+      <div class="head"><span class="badge ${badge}">${esc(t("status." + badge))}</span>
         <span class="title" title="${esc(j.url)}">${esc(j.title)}</span>
         ${j.status === "error" || j.error_code === "partial_fail" ? copyLogsBtn(`data-copy-log="${j.id}"`) : ""}
-        ${running || j.status === "queued" ? `<button class="btn small ghost" data-cancel="${j.id}">${esc(t("cancel"))}</button>` : ""}</div>
+        ${running || j.status === "queued" ? `<button class="btn small ghost" data-cancel="${j.id}" ${cancelling ? "disabled" : ""}>${esc(t(cancelling ? "cancelling_btn" : "cancel"))}</button>` : ""}</div>
       ${current}
-      ${running || j.status === "queued" ? `<div class="bar ${indet ? "indet" : ""}"><i style="width:${j.progress || 0}%"></i></div>` : ""}
+      ${running || j.status === "queued" ? `<div class="bar ${indet ? "indet" : ""} ${cancelling ? "cancelling" : ""}"><i style="width:${j.progress || 0}%"></i></div>` : ""}
       <div class="sub" style="margin-top:6px">${sub.map(esc).join("<span>·</span>")}</div>
       ${recov}${errHtml}${fixed}
       ${j.files?.length ? `<div class="files">${j.files.map(f => fileRow(f)).join("")}</div>` : ""}
@@ -992,11 +1013,11 @@ $$("#mode button").forEach(b => b.onclick = () => { setMode(b.dataset.v); savePr
 $$("select, #embed_thumbnail").forEach(e => e.onchange = () => { savePrefs(); updateNameField(); });
 $$(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $("#playlist").onchange = updateNameField;
-$("#btn-probe").onclick = probe;
 $("#btn-dl").onclick = download;
 $("#urls").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); download(); } });
-$("#urls").addEventListener("paste", () => setTimeout(() => { if (urlsFromInput().length === 1) probe(); }, 30));
+$("#urls").addEventListener("paste", () => { pasted = true; });
 $("#urls").addEventListener("input", () => {
+  autoProbe(pasted ? 30 : 600); pasted = false;
   const [u] = urlsFromInput();
   if (lastProbe && u !== lastProbe.url) { $("#preview").classList.remove("show"); lastProbe = null; }
   if (!u) $("#probe-err").hidden = true;
@@ -1038,7 +1059,7 @@ $("#in-body").addEventListener("click", e => {
   if (a === "choose") { inChoose = true; renderInstall(); }
 });
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-restart],[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
+  const el = e.target.closest("[data-reprobe],[data-restart],[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
   if (!el) return;
   const d = el.dataset;
   if ("restart" in d) restartServer();
@@ -1049,8 +1070,19 @@ document.addEventListener("click", async e => {
   else if (d.rename) openRename(d.rename);
   else if (d.play) play(d.play);
   else if (d.reveal) api("/api/open", { path: d.reveal }).catch(err => toast(err.message, true));
-  else if (d.cancel) { await api(`/api/jobs/${d.cancel}/cancel`, {}).catch(() => {}); pollJobs(); }
+  else if (d.cancel) {
+    const job = jobsById[d.cancel];   // show it at once: yt-dlp may take a moment to stop
+    if (job) { job.cancelling = true; renderJobs(Object.values(jobsById)); }
+    await api(`/api/jobs/${d.cancel}/cancel`, {}).catch(() => {}); lastJobsJson = ""; pollJobs();
+  }
+  else if ("reprobe" in d) probe();
   else if (d.reuse) { $("#urls").value = d.reuse; window.scrollTo({ top: 0, behavior: "smooth" }); probe(); }
+});
+
+// The browser shows its own generic text; leave_confirm is only used where a custom message is allowed.
+addEventListener("beforeunload", e => {
+  if (leaving || !Object.values(jobsById).some(j => !["done", "error", "cancelled"].includes(j.status))) return;
+  e.preventDefault(); e.returnValue = t("leave_confirm"); return t("leave_confirm");
 });
 
 // ───────────── boot ─────────────

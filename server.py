@@ -977,6 +977,8 @@ class Handler(BaseHTTPRequestHandler):
             job["_cancel"].set()
             if job["status"] == "queued":
                 job["status"] = "cancelled"
+            elif job["status"] not in ("done", "error", "cancelled"):
+                job["cancelling"] = True   # yt-dlp only stops at its next progress report
             return self._send_json({"ok": True})
 
         if route == "/api/jobs/clear":
