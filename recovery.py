@@ -66,6 +66,41 @@ def ytdlp_version() -> str:
     return importlib.import_module("yt_dlp.version").__version__
 
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def clean_message(exc: BaseException) -> str:
+    """Error text without terminal colors or the 'ERROR:' prefix."""
+    return re.sub(r"^ERROR:\s*", "", ANSI_RE.sub("", str(exc))).strip()
+
+
+def extract(ydl, url: str, download: bool, extra: dict):
+    """extract_info honoring the generic-extractor fix: extract_info() ignores the
+    force_generic_extractor option (only YoutubeDL.download() reads it), ie_key does not."""
+    return ydl.extract_info(url, download=download,
+                            ie_key="Generic" if extra.get("force_generic_extractor") else None)
+
+
+def _unwrap_import_patches() -> dict:
+    """yt-dlp wraps urllib3's _PERCENT_RE when it is imported. Re-importing it would wrap the
+    wrapper, which breaks .sub() ('Urllib3PercentREOverride' object has no attribute 'sub').
+    Unwraps it and returns what to put back if the re-import fails."""
+    try:
+        import urllib3.util.url as uurl
+    except ImportError:
+        return {}
+    saved = {}
+    for name in ("_PERCENT_RE", "PERCENT_RE"):
+        pat = getattr(uurl, name, None)
+        if pat is None:
+            continue
+        saved[name] = pat
+        while type(pat).__name__ == "Urllib3PercentREOverride":
+            pat = pat.re
+        setattr(uurl, name, pat)
+    return {"module": uurl, "attrs": saved} if saved else {}
+
+
 class Stalled(Exception):
     """Raised from hooks when a download stops moving."""
 
@@ -350,11 +385,14 @@ class Recovery:
         saved = {k: v for k, v in sys.modules.items() if k.split(".")[0] in ("yt_dlp", "yt_dlp_ejs", "yt_dlp_plugins")}
         for k in saved:
             del sys.modules[k]
+        patches = _unwrap_import_patches()
         importlib.invalidate_caches()
         try:
-            importlib.import_module("yt_dlp")
+            importlib.import_module("yt_dlp")   # re-applies its urllib3 patch once, on the unwrapped object
         except Exception:
             sys.modules.update(saved)   # broken install: keep the version already loaded
+            for name, val in patches.get("attrs", {}).items():
+                setattr(patches["module"], name, val)
             return False
         self.generation += 1
         self._impersonate_ok = None
@@ -438,7 +476,7 @@ class Recovery:
                 if cancelled():
                     cls = "cancelled"
                 attempts.append({"n": n, "steps": strat.labels(), "cls": cls, "status": status,
-                                 "error": str(exc)[:300]})
+                                 "error": clean_message(exc)[:300]})
                 on_event("failed", **attempts[-1])
                 if not strat.generic:
                     specific = (exc, cls, status)

@@ -381,7 +381,7 @@ def probe(url: str) -> dict:
             "logger": QuietLogger(), **js_runtime_opts(), **extra,
         }
         with ytdlp().YoutubeDL(opts) as ydl:
-            return ydl.extract_info(url, download=False)
+            return recovery.extract(ydl, url, False, extra)
 
     info, strat, _ = RECOVERY.run(url, attempt)
 
@@ -586,7 +586,7 @@ def run_job(job: dict) -> None:
         def attempt(extra: dict):
             reset_attempt(job)
             with ytdlp().YoutubeDL({**build_opts(job, has_ffmpeg), **extra}) as ydl:
-                info = ydl.extract_info(job["url"], download=True)
+                info = recovery.extract(ydl, job["url"], True, extra)
             files = collect_files(info)
             if not files and not job["_cancel"].is_set():
                 with STATE.lock:

@@ -18,7 +18,7 @@ from yt_dlp.utils import (DownloadError, ExtractorError, GeoRestrictedError,  # 
                           PostProcessingError, UnsupportedError)
 
 import recovery  # noqa: E402
-from recovery import Recovery, RecoveryFailed, Stalled, classify  # noqa: E402
+from recovery import Recovery, RecoveryFailed, Stalled, Strategy, classify  # noqa: E402
 
 
 def read_json(path, default):
@@ -262,6 +262,43 @@ class LadderTest(unittest.TestCase):
         with self.assertRaises(RecoveryFailed):
             self.run_rec("https://x.org/a", attempt)
         self.assertEqual(len(n), 1)
+
+
+class ReloadTest(unittest.TestCase):
+    def test_reload_does_not_double_wrap_urllib3(self):
+        import urllib3.util.url as uurl
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = Recovery(Path(tmp), read_json, write_json, lambda: {})
+            for _ in range(2):
+                self.assertTrue(rec.reload())
+                recovery.ytdlp().YoutubeDL({"quiet": True}).close()   # loads the request handlers
+            pat = uurl._PERCENT_RE
+            self.assertNotEqual(type(getattr(pat, "re", None)).__name__, "Urllib3PercentREOverride")
+            self.assertEqual(pat.sub("", "a%2Fb"), "ab")
+
+    def test_clean_message(self):
+        self.assertEqual(recovery.clean_message(ValueError("\x1b[0;31mERROR:\x1b[0m [X] boom")), "[X] boom")
+
+
+def traverse_url(info):
+    entry = (info.get("entries") or [info])[0]
+    return entry.get("url") or entry["formats"][0]["url"]
+
+
+class GenericTest(unittest.TestCase):
+    def test_generic_really_used(self):
+        """extract_info ignores the force_generic_extractor option; recovery.extract must not."""
+        from yt_dlp.extractor.common import InfoExtractor
+        page = '<html><head><title>T</title></head><body><video src="https://cdn.example/a.mp4"></video></body></html>'
+        ydl = recovery.ytdlp().YoutubeDL({"quiet": True, "force_generic_extractor": True})
+        with mock.patch.object(InfoExtractor, "_request_webpage") as rw, \
+             mock.patch.object(InfoExtractor, "_webpage_read_content", lambda *a, **k: page):
+            rw.return_value = mock.MagicMock(url="https://beeg.com/-0882776697976898",
+                                             headers={"Content-Type": "text/html"})
+            rw.return_value.read.return_value = page.encode()
+            info = recovery.extract(ydl, "https://beeg.com/-0882776697976898", False, Strategy(generic=True).opts())
+        self.assertIn(info["extractor"], ("generic", "html5"))   # not Beeg
+        self.assertEqual(traverse_url(info), "https://cdn.example/a.mp4")
 
 
 class UpdateThrottleTest(unittest.TestCase):
