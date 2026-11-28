@@ -47,6 +47,8 @@ DATA_DIR = APP_DIR / "data"
 INSTALLERS_FILE = APP_DIR / "installers.json"
 CONFIG_FILE = DATA_DIR / "config.json"
 HISTORY_FILE = DATA_DIR / "history.json"
+PENDING_FILE = DATA_DIR / "pending.json"   # jobs whose partial files are kept, so they can be resumed
+TMP_NAME = ".dlp-deck-tmp"                 # in the output folder: one subfolder of partial files per job
 MAX_HISTORY = 300
 MAX_PARALLEL = 2
 SOCKET_TIMEOUT = 30      # seconds without data before yt-dlp gives up on a connection
@@ -110,6 +112,7 @@ MESSAGES = {
     "unknown_tool": {"en": "Unknown tool", "fr": "Outil inconnu"},
     "unknown_option": {"en": "Unknown install option", "fr": "Option d'installation inconnue"},
     "unavailable": {"en": "Not available here (missing: {missing})", "fr": "Pas disponible ici (manque : {missing})"},
+    "job_running": {"en": "This download is still running", "fr": "Ce téléchargement tourne encore"},
     "install_running": {"en": "Installation already running", "fr": "Installation déjà en cours"},
     "invalid_browser": {"en": "Unknown browser", "fr": "Navigateur inconnu"},
     # console
@@ -174,6 +177,7 @@ class State:
             self.save_config()
         self.history: list[dict] = read_json(HISTORY_FILE, [])
         self.jobs: dict[str, dict] = {}
+        self.pending: dict[str, dict] = read_json(PENDING_FILE, {})
         self.slots = threading.Semaphore(MAX_PARALLEL)
 
     @property
@@ -408,6 +412,76 @@ def probe(url: str) -> dict:
     }
 
 
+# ───────────────────────────── partial files ─────────────────────────────
+# yt-dlp writes .part files and the streams to merge in a temp folder per job (paths.temp); only the
+# final file reaches the output folder. A job is journaled in pending.json while it may leave partial
+# files: a user cancel or an error keeps them until Resume or Delete, and so does a server stop
+# (closing the last page, crash): the job comes back as "interrupted" on the next start.
+
+def dir_size(path: Path) -> int:
+    total = 0
+    for f in path.rglob("*"):
+        try:
+            if f.is_file():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def make_tmp(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    if OS_KEY == "windows":   # hidden, like a dot folder elsewhere
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetFileAttributesW(str(path.parent), 0x2)
+        except (OSError, AttributeError):
+            pass
+
+
+def save_pending(job: dict, reason: str | None) -> None:
+    with STATE.lock:
+        STATE.pending[job["id"]] = {"id": job["id"], "url": job["url"], "title": job["title"],
+                                    "options": job["options"], "tmp": job["_tmp"], "created": job["created"],
+                                    "reason": reason}
+        write_json(PENDING_FILE, STATE.pending)
+
+
+def drop_pending(job: dict) -> None:
+    shutil.rmtree(job["_tmp"], ignore_errors=True)
+    with STATE.lock:
+        if STATE.pending.pop(job["id"], None) is not None:
+            write_json(PENDING_FILE, STATE.pending)
+
+
+def restore_pending() -> None:
+    """On start: jobs left with partial files come back as cards; orphan temp folders are removed."""
+    with STATE.lock:
+        for jid, entry in list(STATE.pending.items()):
+            tmp = Path(entry.get("tmp") or "")
+            size = dir_size(tmp) if entry.get("tmp") and tmp.is_dir() else 0
+            if not size:
+                if entry.get("tmp"):
+                    shutil.rmtree(tmp, ignore_errors=True)
+                del STATE.pending[jid]
+                continue
+            job = new_job(entry["url"], entry["options"], entry.get("title"), jid, entry["tmp"])
+            job.update(status="interrupted", interrupted=entry.get("reason") or "stopped", temp_bytes=size,
+                       created=entry.get("created") or time.time(), finished=time.time())
+            STATE.jobs[jid] = job
+        write_json(PENDING_FILE, STATE.pending)
+        known = {Path(e["tmp"]).name for e in STATE.pending.values()}
+    root = STATE.output_dir / TMP_NAME
+    if root.is_dir():
+        for d in root.iterdir():
+            if d.name not in known:
+                shutil.rmtree(d, ignore_errors=True)
+        try:
+            root.rmdir()   # only when empty
+        except OSError:
+            pass
+
+
 # ───────────────────────────── downloads ─────────────────────────────
 
 class Cancelled(Exception):
@@ -434,7 +508,7 @@ def build_opts(job: dict, has_ffmpeg: bool) -> dict:
         tmpl = "%(title).180B [%(id)s].%(ext)s"
 
     opts: dict = {
-        "paths": {"home": str(job_dir(o))},
+        "paths": {"home": str(job_dir(o)), "temp": job["_tmp"]},
         "outtmpl": tmpl,
         "noplaylist": not o["playlist"],
         "windowsfilenames": True,
@@ -501,9 +575,12 @@ def make_progress_hook(job: dict):
     def hook(d: dict) -> None:
         beat(job)
         info = d.get("info_dict") or {}
+        named = False
         with STATE.lock:
             if info.get("title"):
                 job["current"] = info["title"]
+                if job["title"] == job["url"] and not job["options"]["playlist"]:
+                    job["title"], named = info["title"], True   # the card (and its journal entry) gets a real name
             idx = info.get("playlist_index")
             n = info.get("n_entries") or info.get("playlist_count")
             if idx and n:
@@ -526,6 +603,8 @@ def make_progress_hook(job: dict):
             elif d["status"] == "finished":
                 job["progress"] = 100.0
                 job["speed"] = job["eta"] = None
+        if named:
+            save_pending(job, None)
     return hook
 
 
@@ -600,9 +679,12 @@ def run_job(job: dict) -> None:
 
         try:
             STATE.output_dir.mkdir(parents=True, exist_ok=True)
-            if job["options"].get("filename"):
-                with STATE.lock:
+            if job["options"].get("filename") and not job["options"].get("name_fixed"):
+                with STATE.lock:   # fixed once: a resume must find the same .part names
                     job["options"]["filename"] = unique_stem(job_dir(job["options"]), job["options"]["filename"])
+                    job["options"]["name_fixed"] = True
+            make_tmp(Path(job["_tmp"]))
+            save_pending(job, None)   # still there after a hard stop -> "interrupted" on next start
             (info, files), strat, _ = RECOVERY.run(job["url"], attempt, on_event=job_events(job),
                                                   cancelled=job["_cancel"].is_set)
             with STATE.lock:
@@ -637,6 +719,14 @@ def run_job(job: dict) -> None:
                 job["speed"] = job["eta"] = job["stage"] = None
                 if job["title"] == job["url"] and job.get("current"):
                     job["title"] = job["current"]
+            size = dir_size(Path(job["_tmp"])) if job["status"] != "done" and Path(job["_tmp"]).is_dir() else 0
+            if size:   # cancel or failure: keep the partial files until Resume or Delete
+                reason = "cancelled" if job["status"] == "cancelled" else "error"
+                with STATE.lock:
+                    job["temp_bytes"], job["interrupted"] = size, reason
+                save_pending(job, reason)
+            else:
+                drop_pending(job)
             if job["status"] == "done":
                 STATE.add_history({
                     "id": job["id"], "title": job["title"], "url": job["url"],
@@ -676,18 +766,42 @@ def validate_options(body: dict) -> dict:
     return opts
 
 
-def create_job(url: str, options: dict, title: str | None = None) -> dict:
-    job = {
-        "id": uuid.uuid4().hex[:10], "url": url, "title": title or url, "current": None,
+def new_job(url: str, options: dict, title: str | None = None, jid: str | None = None,
+            tmp: str | None = None) -> dict:
+    jid = jid or uuid.uuid4().hex[:10]
+    return {
+        "id": jid, "url": url, "title": title or url, "current": None,
         "options": options, "status": "queued", "stage": None, "progress": 0.0,
         "speed": None, "eta": None, "total": None, "item": None,
         "files": [], "error": None, "error_code": None, "log": [],
         "attempt": 1, "steps": [], "attempts": [], "recovery": None, "error_class": None, "error_status": None,
-        "created": time.time(), "finished": None,
+        "created": time.time(), "finished": None, "cancelling": False, "temp_bytes": 0, "interrupted": None,
         "_cancel": threading.Event(), "_activity": time.time(),
+        "_tmp": tmp or str(STATE.output_dir / TMP_NAME / jid),
     }
+
+
+def create_job(url: str, options: dict, title: str | None = None) -> dict:
+    job = new_job(url, options, title)
     with STATE.lock:
         STATE.jobs[job["id"]] = job
+    threading.Thread(target=run_job, args=(job,), daemon=True).start()
+    return job
+
+
+def resume_job(job: dict) -> dict:
+    """Start a cancelled, failed or interrupted job again, in the same temp folder: yt-dlp resumes its .part."""
+    with STATE.lock:
+        if job["status"] not in ("cancelled", "error", "interrupted"):
+            raise AppError("job_running", 409)
+        if any(j["url"] == job["url"] and j["options"]["mode"] == job["options"]["mode"] and j is not job
+               and j["status"] in ("queued", "starting", "downloading", "processing", "retrying", "updating")
+               for j in STATE.jobs.values()):
+            raise AppError("already_running", 409)
+        job.update(status="queued", cancelling=False, interrupted=None, error=None, error_code=None,
+                   error_class=None, error_status=None, attempts=[], log=[], files=[], finished=None,
+                   attempt=1, steps=[], recovery=None, progress=0.0, _cancel=threading.Event(),
+                   _activity=time.time())
     threading.Thread(target=run_job, args=(job,), daemon=True).start()
     return job
 
@@ -981,9 +1095,26 @@ class Handler(BaseHTTPRequestHandler):
                 job["cancelling"] = True   # yt-dlp only stops at its next progress report
             return self._send_json({"ok": True})
 
-        if route == "/api/jobs/clear":
+        m = re.fullmatch(r"/api/jobs/([0-9a-f]+)/(resume|discard)", route)
+        if m:
             with STATE.lock:
-                for jid in [k for k, j in STATE.jobs.items() if j["status"] in ("done", "error", "cancelled")]:
+                job = STATE.jobs.get(m.group(1))
+            if not job:
+                raise AppError("unknown_job", 404)
+            if m.group(2) == "resume":
+                return self._send_json({"job": public(resume_job(job))})
+            with STATE.lock:
+                if job["status"] not in ("cancelled", "error", "interrupted", "done"):
+                    raise AppError("job_running", 409)   # yt-dlp still writes there
+                freed = dir_size(Path(job["_tmp"])) if Path(job["_tmp"]).is_dir() else 0
+                del STATE.jobs[job["id"]]
+            drop_pending(job)
+            return self._send_json({"ok": True, "freed": freed})
+
+        if route == "/api/jobs/clear":
+            with STATE.lock:   # cards that still hold partial files stay until Resume or Delete
+                for jid in [k for k, j in STATE.jobs.items()
+                            if j["status"] in ("done", "error", "cancelled") and not j.get("temp_bytes")]:
                     del STATE.jobs[jid]
             return self._send_json({"ok": True})
 
@@ -1151,6 +1282,7 @@ def main() -> None:
                                  repo="mattr13000/dlp-deck-video-extractor")
     LS.claim(open_page=None if args.no_browser else lambda: webbrowser.open(url), replace=args.replace)
     refresh_path()
+    restore_pending()
     threading.Thread(target=watchdog, daemon=True).start()
     Handler.extra_origins = set(args.allow_origin)
     try:

@@ -103,7 +103,7 @@
   .badge.done { color: var(--accent); } .badge.error { color: var(--err); }
   .badge.downloading, .badge.processing, .badge.starting { color: var(--info); }
   .badge.retrying, .badge.updating { color: var(--warn); }
-  .badge.cancelling { color: var(--cancel); }
+  .badge.cancelling, .badge.interrupted { color: var(--cancel); }
   .bar.cancelling > i { background: var(--cancel); }
   .bar.cancelling.indet > i { animation: none; width: 100% !important; opacity: .5; }
   .recov { color: var(--warn); font-size: 13px; margin-top: 6px; }
@@ -355,7 +355,10 @@ const I18N = {
     left: "left", log: "Log", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `video ${q} ${c}`, max: "max",
     status: { queued: "queued", starting: "starting", downloading: "downloading", processing: "processing",
               retrying: "retrying", updating: "updating", done: "done", error: "error", cancelled: "cancelled",
-              cancelling: "cancelling" },
+              cancelling: "cancelling", interrupted: "interrupted" },
+    resume: "Resume", discard: "Delete", temp_kept: size => `${size} of partial files kept`,
+    temp_deleted: size => `Partial files deleted (${size})`,
+    stopped_hint: "The server stopped during this download (last page closed). Resume it or delete its partial files.",
     cancelling_btn: "Cancelling…", leave_confirm: "Downloads are in progress: closing the last dlp-deck page stops them.",
     attempt_n: n => `attempt ${n}`, plain: "normal", analyzing_long: "Analyzing… (trying fixes)",
     step: { impersonate: "browser impersonation", cookies: b => `${b} cookies`, generic: "generic extractor", update: "yt-dlp update" },
@@ -434,7 +437,10 @@ const I18N = {
     left: "restant", log: "Journal", audio_fmt: f => `audio ${f}`, video_fmt: (q, c) => `vidéo ${q} ${c}`, max: "max",
     status: { queued: "en attente", starting: "démarrage", downloading: "téléchargement", processing: "traitement",
               retrying: "nouvel essai", updating: "mise à jour", done: "terminé", error: "erreur", cancelled: "annulé",
-              cancelling: "annulation" },
+              cancelling: "annulation", interrupted: "interrompu" },
+    resume: "Reprendre", discard: "Supprimer", temp_kept: size => `${size} de fichiers temporaires conservés`,
+    temp_deleted: size => `Fichiers temporaires supprimés (${size})`,
+    stopped_hint: "Le serveur s'est arrêté pendant ce téléchargement (dernière page fermée). Reprends-le ou supprime ses fichiers temporaires.",
     cancelling_btn: "Annulation…", leave_confirm: "Des téléchargements sont en cours : fermer la dernière page de dlp-deck les arrête.",
     attempt_n: n => `essai ${n}`, plain: "normal", analyzing_long: "Analyse… (essai de solutions)",
     step: { impersonate: "imitation navigateur", cookies: b => `cookies ${b}`, generic: "extracteur générique", update: "mise à jour yt-dlp" },
@@ -895,8 +901,9 @@ function fileRow(p, exists = true) {
     <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>` : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
 }
 
+const FINISHED = ["done", "error", "cancelled", "interrupted"];
 function renderJobs(jobs) {
-  const active = jobs.filter(j => !["done", "error", "cancelled"].includes(j.status)).length;
+  const active = jobs.filter(j => !FINISHED.includes(j.status)).length;
   $("#c-queue").textContent = jobs.length ? ` ${active ? active + "/" : ""}${jobs.length}` : "";
   if (!jobs.length) { jobsById = {}; $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`; return; }
   jobsById = Object.fromEntries(jobs.map(j => [j.id, j]));
@@ -904,6 +911,7 @@ function renderJobs(jobs) {
     const running = ["starting", "downloading", "processing", "retrying", "updating"].includes(j.status);
     const indet = ["starting", "processing", "retrying", "updating"].includes(j.status) || (j.status === "downloading" && j.progress == null);
     const cancelling = j.cancelling && running, badge = cancelling ? "cancelling" : j.status;
+    const kept = j.temp_bytes > 0 && ["cancelled", "error", "interrupted"].includes(j.status);   // partial files on disk
     const sub = [];
     if (j.item) sub.push(`#${j.item}`);
     if (j.stage) sub.push(t("stage." + j.stage));
@@ -914,9 +922,11 @@ function renderJobs(jobs) {
     const o = j.options;
     if (j.attempt > 1 && running) sub.push(t("attempt_n", j.attempt));
     if (j.steps?.length && j.status !== "done") sub.push(stepsText(j.steps));
+    if (kept) sub.push(t("temp_kept", fmtBytes(j.temp_bytes)));
     sub.push(o.mode === "audio" ? t("audio_fmt", o.audio_format) : t("video_fmt", o.quality === "best" ? t("max") : o.quality + "p", o.container));
     const errText = j.error_class ? "" : j.error_code ? t("job_error." + j.error_code) : j.error;
     const errHtml = j.error_class ? errorClassHtml(j.error_class, j.error_status, j.error) : errText ? `<div class="err">${esc(errText)}</div>` : "";
+    const stopped = j.status === "interrupted" && j.interrupted === "stopped" ? `<div class="hint" style="margin-top:4px">${esc(t("stopped_hint"))}</div>` : "";
     const recov = j.recovery && running ? `<div class="recov">${esc(recoveryText(j.recovery))}</div>` : "";
     const fixed = j.status === "done" && j.steps?.length ? `<div class="hint fixed" style="margin-top:4px">${esc(t("recovered_with", stepsText(j.steps)))}</div>` : "";
     const atts = j.attempts?.length ? `<details class="log"><summary>${esc(t("attempts"))} (${j.attempts.length})</summary><pre>${esc(j.attempts.map(a =>
@@ -927,11 +937,13 @@ function renderJobs(jobs) {
       <div class="head"><span class="badge ${badge}">${esc(t("status." + badge))}</span>
         <span class="title" title="${esc(j.url)}">${esc(j.title)}</span>
         ${j.status === "error" || j.error_code === "partial_fail" ? copyLogsBtn(`data-copy-log="${j.id}"`) : ""}
+        ${kept ? `<button class="btn small" data-resume="${j.id}">${esc(t(j.status === "error" ? "retry" : "resume"))}</button>
+          <button class="btn small ghost" data-discard="${j.id}">${esc(t("discard"))}</button>` : ""}
         ${running || j.status === "queued" ? `<button class="btn small ghost" data-cancel="${j.id}" ${cancelling ? "disabled" : ""}>${esc(t(cancelling ? "cancelling_btn" : "cancel"))}</button>` : ""}</div>
       ${current}
       ${running || j.status === "queued" ? `<div class="bar ${indet ? "indet" : ""} ${cancelling ? "cancelling" : ""}"><i style="width:${j.progress || 0}%"></i></div>` : ""}
       <div class="sub" style="margin-top:6px">${sub.map(esc).join("<span>·</span>")}</div>
-      ${recov}${errHtml}${fixed}
+      ${stopped}${recov}${errHtml}${fixed}
       ${j.files?.length ? `<div class="files">${j.files.map(f => fileRow(f)).join("")}</div>` : ""}
       ${atts}${logs}
     </div>`;
@@ -962,7 +974,7 @@ async function pollJobs() {
       if (jobs.some(j => j.status === "done")) refreshHistory();
     }
   } catch {}
-  const active = jobs.some(j => !["done", "error", "cancelled"].includes(j.status));
+  const active = jobs.some(j => !FINISHED.includes(j.status));
   pollTimer = setTimeout(pollJobs, active ? 800 : 4000);
 }
 async function refreshHistory() {
@@ -1059,7 +1071,7 @@ $("#in-body").addEventListener("click", e => {
   if (a === "choose") { inChoose = true; renderInstall(); }
 });
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-reprobe],[data-restart],[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
+  const el = e.target.closest("[data-resume],[data-discard],[data-reprobe],[data-restart],[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
   if (!el) return;
   const d = el.dataset;
   if ("restart" in d) restartServer();
@@ -1076,12 +1088,19 @@ document.addEventListener("click", async e => {
     await api(`/api/jobs/${d.cancel}/cancel`, {}).catch(() => {}); lastJobsJson = ""; pollJobs();
   }
   else if ("reprobe" in d) probe();
+  else if (d.resume) { el.disabled = true; await api(`/api/jobs/${d.resume}/resume`, {}).catch(err => toast(err.message, true)); lastJobsJson = ""; pollJobs(); }
+  else if (d.discard) {
+    el.disabled = true;
+    try { const r = await api(`/api/jobs/${d.discard}/discard`, {}); toast(t("temp_deleted", fmtBytes(r.freed) || "0 KB")); }
+    catch (err) { toast(err.message, true); }
+    lastJobsJson = ""; pollJobs();
+  }
   else if (d.reuse) { $("#urls").value = d.reuse; window.scrollTo({ top: 0, behavior: "smooth" }); probe(); }
 });
 
 // The browser shows its own generic text; leave_confirm is only used where a custom message is allowed.
 addEventListener("beforeunload", e => {
-  if (leaving || !Object.values(jobsById).some(j => !["done", "error", "cancelled"].includes(j.status))) return;
+  if (leaving || !Object.values(jobsById).some(j => !FINISHED.includes(j.status))) return;
   e.preventDefault(); e.returnValue = t("leave_confirm"); return t("leave_confirm");
 });
 

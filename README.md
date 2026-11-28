@@ -35,6 +35,7 @@ Your files go to the **Downloads › dlp-deck** folder. The **Show** button open
 
 - If a yellow banner says something is missing (ffmpeg or Deno), click **Install…**. dlp-deck shows what it is about to install and waits for your OK.
 - Paste several links (one per line) to download them all at once, or tick **Whole playlist** for a playlist.
+- A cancelled, failed or interrupted download keeps what it already got: **Resume** continues it, **Delete** removes its partial files. If dlp-deck stops during a download (last tab closed), the download is back the next time, ready to resume.
 - When a download fails, dlp-deck tries to fix it by itself: it retries, poses as a real browser, uses your browser's cookies, updates yt-dlp. If nothing works, it tells you why in plain words.
 - You can turn these automatic fixes on or off in **Settings › Automatic recovery**.
 - The flag at the top right switches between English and French.
@@ -57,6 +58,7 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 - **Suggested file name**: noise like "(Official Video)" or "[Lyrics]" is stripped, `Artist - Title` is used when the site provides it, and `(2)`, `(3)`… is appended instead of overwriting.
 - Playlists saved in their own subfolder and numbered.
 - Download queue (2 in parallel) with progress, speed, time left and cancel. Built-in player, rename, history.
+- **Resume**: partial files go to a hidden `.dlp-deck-tmp/<job>/` folder inside the output folder (yt-dlp `paths.temp`), so only finished files reach Videos / Music. A cancel, a failure or a server stop keeps them (journal in `data/pending.json`) until **Resume** (yt-dlp continues the `.part`, same file name) or **Delete**. Orphan temp folders are removed at startup.
 - **Automatic recovery** when a download fails (see below), with the reason shown in plain words when nothing works.
 - **Copy logs** button on failed downloads and analyses: a plain-text report (versions, error class, attempts, log, no local paths) ready to paste in an issue.
 - **Site fixes**: your own local patches for sites still broken in yt-dlp, loaded as yt-dlp plugins (not published).
@@ -154,8 +156,10 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 | GET | `/api/status` | versions, ffmpeg, JS runtimes, impersonation, OS language, output folder, recovery settings |
 | POST | `/api/info` | `{url}` → title, thumbnail, duration, playlist, suggested name, `recovery` (fixes used). On failure: 422 `{error, error_class, status, attempts}` |
 | POST | `/api/download` | `{urls: [...], mode: "video" \| "audio", quality, container, audio_format, audio_quality, playlist, embed_thumbnail, filename}` |
-| GET | `/api/jobs` | current downloads, with `attempt`, `steps`, `recovery` (fix in progress), `attempts`, `error_class` |
-| POST | `/api/jobs/<id>/cancel` | cancel a download |
+| GET | `/api/jobs` | current downloads, with `attempt`, `steps`, `recovery` (fix in progress), `attempts`, `error_class`, `cancelling`, `temp_bytes` (partial files kept), `interrupted` (`cancelled`, `error` or `stopped`) |
+| POST | `/api/jobs/<id>/cancel` | cancel a download (partial files are kept) |
+| POST | `/api/jobs/<id>/resume` | resume a cancelled, failed or interrupted download from its partial files |
+| POST | `/api/jobs/<id>/discard` | delete its partial files and its card → `{ok, freed}` |
 | POST | `/api/rename` | `{path, name}` → rename a downloaded file |
 | GET | `/api/history` | history |
 | POST | `/api/config` | any of `{output_dir, auto_update, auto_cookies, cookies_browser}` |
@@ -192,7 +196,7 @@ tests/             unit tests (python -m unittest discover tests)
 installers.json    install commands offered for ffmpeg and Deno, per OS
 start.sh           launcher for macOS / Linux
 start.bat          launcher for Windows
-data/              config.json, history.json, sites.json, update.json, update_check.json (git-ignored)
+data/              config.json, history.json, sites.json, update.json, update_check.json, pending.json (git-ignored)
 ```
 
 ## License
