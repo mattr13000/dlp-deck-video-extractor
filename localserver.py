@@ -16,21 +16,35 @@ from __future__ import annotations
 import calendar
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-KIT = "1"
+KIT = "2"
 RESTART_CODE = 3              # exit code asking the launcher (start.bat / start.sh) to start again
 SUPERVISED = os.environ.get("LOCALSERVER_SUPERVISED") == "1"
 IDLE_EXIT = 1.0               # seconds without any page or request before stopping
 DAY = 86400
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}  # never ask for credentials
+
+
+class Server(ThreadingHTTPServer):
+    """ThreadingHTTPServer that really owns its port. On Windows, SO_REUSEADDR lets a second process
+    listen on a port already in use, and the two then share the requests: use SO_EXCLUSIVEADDRUSE."""
+    daemon_threads = True
+    if os.name == "nt":
+        allow_reuse_address = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
 
 
 def git_head(app_dir: Path) -> str | None:
@@ -182,6 +196,9 @@ class LocalServer:
         if other is None:
             return
         name = self.app
+        if other == "legacy":
+            sys.exit(f"An older {name} without /api/health holds port {self.port}: it cannot be replaced by itself.\n"
+                     f"Close its window (or end its python process) once its downloads are done, then start again.")
         if other == "foreign" or other.get("app") != name:
             what = f"an older {name}, or another program" if other == "foreign" else str(other.get("app"))
             sys.exit(f"Port {self.port} is already used ({what}).\n"
@@ -209,15 +226,14 @@ class LocalServer:
         sys.exit(f"The older {name} (pid {other.get('pid')}) did not stop. Close its window, then start again.")
 
     def probe(self):
-        """None = port free; 'foreign' = something without /api/health; else its health."""
+        """None = port free; 'legacy' = this app before localserver; 'foreign' = another program; else its health."""
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/health", timeout=1.5) as r:
                 data = json.loads(r.read())
                 return data if isinstance(data, dict) and "app" in data else "foreign"
-        except urllib.error.HTTPError:
-            return "foreign"
+        except urllib.error.HTTPError as exc:   # answers, but without /api/health
+            return "legacy" if (exc.headers.get("Server") or "").startswith(self.app + "/") else "foreign"
         except (OSError, ValueError):
-            import socket
             with socket.socket() as s:
                 s.settimeout(0.3)
                 return "foreign" if s.connect_ex(("127.0.0.1", self.port)) == 0 else None

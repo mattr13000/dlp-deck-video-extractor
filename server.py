@@ -25,7 +25,7 @@ import threading
 import time
 import uuid
 import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -1152,7 +1152,7 @@ def main() -> None:
     threading.Thread(target=watchdog, daemon=True).start()
     Handler.extra_origins = set(args.allow_origin)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+        server = localserver.Server(("127.0.0.1", args.port), Handler)   # exclusive port, even on Windows
     except OSError as exc:
         sys.exit(f"Cannot listen on port {args.port}: {exc.strerror or exc}")
     server.daemon_threads = True

@@ -90,6 +90,18 @@ class Running:
             self.tmp.cleanup()
 
 
+class ExclusivePortTest(unittest.TestCase):
+    def test_second_server_cannot_share_the_port(self):
+        a = localserver.Server(("127.0.0.1", 0), BaseHTTPRequestHandler)
+        try:
+            with self.assertRaises(OSError):
+                localserver.Server(("127.0.0.1", a.server_address[1]), BaseHTTPRequestHandler)
+        finally:
+            a.server_close()
+        b = localserver.Server(("127.0.0.1", a.server_address[1]), BaseHTTPRequestHandler)   # free again
+        b.server_close()
+
+
 class GitHeadTest(unittest.TestCase):
     def test_loose_packed_and_detached(self):
         with tempfile.TemporaryDirectory() as d:
@@ -231,6 +243,25 @@ class ClaimTest(unittest.TestCase):
             self.assertIn("(other)", str(ctx.exception.code))
         finally:
             r.close()
+        class Old(BaseHTTPRequestHandler):   # the same app before localserver: no /api/health
+            server_version = "demo/1.0"
+
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_error(404)
+        old = ThreadingHTTPServer(("127.0.0.1", 0), Old)
+        threading.Thread(target=old.serve_forever, daemon=True).start()
+        try:
+            ls = LocalServer("demo", Path("."), old.server_address[1])
+            self.assertEqual(ls.probe(), "legacy")
+            with self.assertRaises(SystemExit) as ctx:
+                ls.claim()
+            self.assertIn("older demo without /api/health", str(ctx.exception.code))
+        finally:
+            old.shutdown()
+            old.server_close()
         with socket.socket() as s:   # something that is not HTTP at all
             s.bind(("127.0.0.1", 0))
             s.listen()
