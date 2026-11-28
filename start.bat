@@ -21,5 +21,12 @@ if errorlevel 1 (
 )
 
 REM Missing ffmpeg / Deno can be installed from the app (Settings > Dependencies)
-"%VPY%" server.py %*
-pause
+REM Exit code 3 = restart asked from the page: start again with the new code, without a new browser tab
+set LOCALSERVER_SUPERVISED=1
+set "ARGS=%*"
+:run
+"%VPY%" server.py %ARGS%
+if errorlevel 4 goto end
+if errorlevel 3 ( set "ARGS=%* --no-browser" & goto run )
+:end
+if errorlevel 1 pause

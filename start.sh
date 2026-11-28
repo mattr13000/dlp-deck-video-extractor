@@ -20,4 +20,12 @@ if [ ! -f .venv/.installed ] || [ requirements.txt -nt .venv/.installed ]; then
 fi
 
 # Missing ffmpeg / Deno can be installed from the app (Settings > Dependencies)
-exec "$VPY" server.py "$@"
+# Exit code 3 = restart asked from the page: start again with the new code, without a new browser tab
+export LOCALSERVER_SUPERVISED=1
+code=0
+"$VPY" server.py "$@" || code=$?
+while [ "$code" -eq 3 ]; do
+  code=0
+  "$VPY" server.py "$@" --no-browser || code=$?
+done
+exit "$code"

@@ -172,6 +172,7 @@
     </div>
   </header>
 
+  <div id="server-banners"></div>
   <div id="banners"></div>
 
   <section class="panel">
@@ -287,6 +288,13 @@
       </div>
       <pre class="out" id="update-out"></pre>
     </div>
+    <div class="panel settings">
+      <h3 data-i18n="srv_title"></h3>
+      <div class="row">
+        <span class="hint" style="flex:1"><span id="srv-version"></span> · <span data-i18n="srv_auto_stop"></span></span>
+        <button class="btn" data-restart data-i18n="srv_restart"></button>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -326,7 +334,13 @@ const I18N = {
     output_folder: "Output folder", save: "Save", open_folder: "Open folder", folder_saved: "Folder saved",
     dependencies: "Dependencies", update_ytdlp: "Update yt-dlp", updating: "Updating…",
     update_hint: "Sites change their code often. dlp-deck updates yt-dlp by itself when a site breaks; this button does it now (nightly version).",
-    update_restart: "→ Restart the tool to load the new version.",
+    update_restart: "→ Restart the server (Settings › Server) to load the new version.",
+    srv_title: "Server", srv_version: v => `Version ${v}`, srv_restart: "Restart",
+    srv_auto_stop: "It stops by itself when its last page is closed.",
+    srv_restart_busy: "Downloads in progress will be stopped. Restart anyway?", srv_restarting: "Restarting the server…",
+    srv_down: "Server stopped. Start it again (start.bat / start.sh, or from the hub): this page reconnects by itself.",
+    srv_code_changed: "The server code changed on disk since it started.",
+    srv_update: "A new version of dlp-deck is available.", srv_update_link: "See on GitHub",
     update_reloaded: "→ New version loaded, no restart needed.", update_same: "→ Already up to date.",
     close: "Close", cancel: "Cancel", rename: "Rename", renamed: "Renamed",
     play: "▶ Play", save_file: "Save", show: "Show", deleted: "deleted", paste_again: "Paste again",
@@ -396,7 +410,13 @@ const I18N = {
     output_folder: "Dossier de sortie", save: "Enregistrer", open_folder: "Ouvrir le dossier", folder_saved: "Dossier enregistré",
     dependencies: "Dépendances", update_ytdlp: "Mettre à jour yt-dlp", updating: "Mise à jour…",
     update_hint: "Les sites changent souvent leur code. dlp-deck met à jour yt-dlp tout seul quand un site casse ; ce bouton le fait tout de suite (version nightly).",
-    update_restart: "→ Relance l'outil pour charger la nouvelle version.",
+    update_restart: "→ Redémarre le serveur (Réglages › Serveur) pour charger la nouvelle version.",
+    srv_title: "Serveur", srv_version: v => `Version ${v}`, srv_restart: "Redémarrer",
+    srv_auto_stop: "Il s'arrête tout seul quand on ferme sa dernière page.",
+    srv_restart_busy: "Les téléchargements en cours seront coupés. Redémarrer quand même ?", srv_restarting: "Redémarrage du serveur…",
+    srv_down: "Serveur arrêté. Relance-le (start.bat / start.sh, ou depuis le hub) : cette page se reconnecte toute seule.",
+    srv_code_changed: "Le code du serveur a changé sur le disque depuis son démarrage.",
+    srv_update: "Une nouvelle version de dlp-deck est disponible.", srv_update_link: "Voir sur GitHub",
     update_reloaded: "→ Nouvelle version chargée, pas besoin de relancer.", update_same: "→ Déjà à jour.",
     close: "Fermer", cancel: "Annuler", rename: "Renommer", renamed: "Renommé",
     play: "▶ Lire", save_file: "Enregistrer", show: "Afficher", deleted: "supprimé", paste_again: "Re-coller",
@@ -478,7 +498,7 @@ function setLang(l, persist = false) {
   $$("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
   $$(".langs button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
   lastJobsJson = lastHistJson = "";
-  renderBanners(); renderDeps(); renderRecovery(); pollJobs(); refreshHistory();
+  renderBanners(); renderServer(); renderDeps(); renderRecovery(); pollJobs(); refreshHistory();
   if ($("#installer").open) renderInstall();
   if (lastProbe) showProbe(lastProbe.info);
 }
@@ -582,6 +602,41 @@ function setMode(m) {
   $$("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
   $$(".vid").forEach(e => e.hidden = m !== "video");
   $$(".aud").forEach(e => e.hidden = m !== "audio");
+}
+
+// ───────────── server link ─────────────
+// The page keeps an EventSource open: the server stops 1 s after its last page closes, and pushes
+// its health (version, code changed, update available). A new "started" means a new server: reload.
+let server = null, srvFails = 0, restarting = false;
+function connectServer() {
+  const es = new EventSource("/api/events");
+  es.addEventListener("health", e => {
+    const h = JSON.parse(e.data);
+    if (server && h.started !== server.started) { location.reload(); return; }
+    server = h; srvFails = 0; restarting = false; renderServer();
+  });
+  es.onerror = () => {
+    es.close(); srvFails++;
+    if (srvFails === 2) renderServer();       // a short cut (F5, restart) is not worth a banner
+    setTimeout(connectServer, srvFails === 1 ? 200 : 2000);
+  };
+}
+function renderServer() {
+  const down = srvFails >= 2, b = [];
+  if (restarting) b.push(`<div class="banner"><span>${esc(t("srv_restarting"))}</span></div>`);
+  else if (down) b.push(`<div class="banner"><span>⚠ ${esc(t("srv_down"))}</span></div>`);
+  else if (server?.code_changed) b.push(`<div class="banner"><span>⚠ ${esc(t("srv_code_changed"))}</span>
+    <button class="btn small" data-restart>${esc(t("srv_restart"))}</button></div>`);
+  if (!down && server?.update?.available) b.push(`<div class="banner"><span>${esc(t("srv_update"))}</span>
+    ${server.update.url ? `<a class="btn small" href="${esc(server.update.url)}" target="_blank" rel="noopener">${esc(t("srv_update_link"))} ↗</a>` : ""}</div>`);
+  $("#server-banners").innerHTML = b.join("");
+  $("#srv-version").textContent = server ? t("srv_version", server.version) : "";
+}
+async function restartServer() {
+  const h = await api("/api/health").catch(() => server);
+  if (h?.busy && !confirm(t("srv_restart_busy"))) return;
+  restarting = true; renderServer();
+  api("/api/restart", {}).catch(() => {});
 }
 
 // ───────────── status & dependencies ─────────────
@@ -811,7 +866,7 @@ function fileRow(p, exists = true) {
   return `<div class="file"><span class="name" title="${esc(p)}">${esc(baseName(p))}</span>
     ${exists ? `${playable ? `<button class="btn small" data-play="${esc(p)}">${esc(t("play"))}</button>` : ""}
     <button class="btn small" data-rename="${esc(p)}">${esc(t("rename"))}</button>
-    <a class="btn small" href="${fileUrl(p, true)}">${esc(t("save_file"))}</a>
+    <a class="btn small" download href="${fileUrl(p, true)}">${esc(t("save_file"))}</a>
     <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>` : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
 }
 
@@ -978,10 +1033,11 @@ $("#in-body").addEventListener("click", e => {
   if (a === "choose") { inChoose = true; renderInstall(); }
 });
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
+  const el = e.target.closest("[data-restart],[data-play],[data-reveal],[data-cancel],[data-reuse],[data-rename],[data-install],[data-copy],[data-copy-log],[data-copy-probe]");
   if (!el) return;
   const d = el.dataset;
-  if (d.install) openInstall(d.install);
+  if ("restart" in d) restartServer();
+  else if (d.install) openInstall(d.install);
   else if (d.copy) copyText(d.copy);
   else if (d.copyLog) { if (jobsById[d.copyLog]) copyText(errorReport(jobsById[d.copyLog])); }
   else if ("copyProbe" in d) { if (probeError) copyText(errorReport(probeError)); }
@@ -1003,6 +1059,7 @@ try {
 // Language: saved choice > OS language (from the server) > browser language > English
 setLang(pickLang(null));
 loadPrefs();
+connectServer();
 refreshStatus().then(() => { if (!storedLang() && status.os_lang && status.os_lang !== lang) setLang(status.os_lang); });
 </script>
 </body>

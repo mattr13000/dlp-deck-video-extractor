@@ -21,7 +21,7 @@ On this page, click the green **Code** button, then **Download ZIP**, and unzip 
 - Windows: double-click `start.bat`.
 - macOS / Linux: open a terminal in the folder and type `./start.sh`.
 
-The first start takes a minute (it installs what it needs). Then your browser opens on dlp-deck. Keep the small window that started it open while you use dlp-deck; close it to quit.
+The first start takes a minute (it installs what it needs). Then your browser opens on dlp-deck. Keep the small window that started it open while you use dlp-deck. dlp-deck stops by itself when you close its last tab (this also stops downloads in progress); start it again the same way.
 
 **4. Grab something**
 
@@ -38,6 +38,8 @@ Your files go to the **Downloads › dlp-deck** folder. The **Show** button open
 - When a download fails, dlp-deck tries to fix it by itself: it retries, poses as a real browser, uses your browser's cookies, updates yt-dlp. If nothing works, it tells you why in plain words.
 - You can turn these automatic fixes on or off in **Settings › Automatic recovery**.
 - The flag at the top right switches between English and French.
+- If a banner says a new version is available, download it again (or `git pull`).
+- Starting dlp-deck while it already runs just opens it. If the running one is an older version, the new one takes its place (it asks first when downloads are in progress).
 
 ## Disclaimer
 
@@ -57,9 +59,10 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 - Download queue (2 in parallel) with progress, speed, time left and cancel. Built-in player, rename, history.
 - **Automatic recovery** when a download fails (see below), with the reason shown in plain words when nothing works.
 - **Copy logs** button on failed downloads and analyses: a plain-text report (versions, error class, attempts, log, no local paths) ready to paste in an issue.
-- **Site fixes**: small patches for sites still broken in yt-dlp, applied as yt-dlp plugins.
+- **Site fixes**: your own local patches for sites still broken in yt-dlp, loaded as yt-dlp plugins (not published).
+- **Server lifecycle**: stops 1 s after its last page closes, takes the port over from an older copy, shows when its code changed on disk with a **Restart** button (also in **Settings › Server**), and checks once a day whether a newer version is published.
 - Output in `~/Downloads/dlp-deck/Videos` and `.../Music` (`Vidéos` / `Musique` on a French system). The folder can be changed in the settings.
-- The UI works offline: no CDN, no external fonts, no telemetry. Only the downloads need the network.
+- The UI works offline: no CDN, no external fonts, no telemetry. Only the downloads and the daily version check need the network (`git ls-remote` on the repository, or the GitHub API for a ZIP copy; silent when offline).
 
 ## Automatic recovery
 
@@ -118,11 +121,14 @@ The first run creates a `.venv/` virtual environment and installs `yt-dlp[defaul
 
 Tests: `python -m unittest discover tests`.
 
+`start.bat` / `start.sh` start the server again when it exits with code 3 (restart asked from the page), without opening a new tab. A normal stop closes the window; an error keeps it open (`pause`).
+
 Options:
 
 ```bash
 ./start.sh --port 9000                            # use another port
 ./start.sh --no-browser                           # don't open the browser
+./start.sh --replace                              # replace an older dlp-deck even if it has downloads running
 ./start.sh --allow-origin http://localhost:8000   # let another local page call the API
 ```
 
@@ -158,6 +164,10 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 | GET | `/file?path=...` | serves a downloaded file (Range requests supported) |
 | GET | `/api/setup` | dependencies, install options for this OS, install progress |
 | POST | `/api/setup/install` | `{tool, option}` → runs one of the commands from `installers.json` |
+| GET | `/api/health` | `{app, version, kit, started, pid, port, code_changed, busy, update}` (`version` = short commit, or file date outside git; `busy` = downloads or installs running) |
+| GET | `/api/events` | EventSource kept open by the page; the server stops 1 s after the last one closes and pushes `health` events |
+| POST | `/api/restart` | restart with the code on disk |
+| POST | `/api/shutdown` | stop the server |
 
 Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that language.
 
@@ -165,6 +175,7 @@ Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that langua
 
 - The server only listens on `127.0.0.1`, never on the local network.
 - `Host` (against DNS rebinding) and `Origin` headers are checked, so a website open in the browser cannot drive the tool.
+- `/api/restart` and `/api/shutdown` go through the same checks and need a JSON body, so another site cannot stop the tool.
 - Only files from the output folder or the history are served, and file names are sanitized (a `../` cannot move a file out of its folder).
 - Browser cookies are only read when a site blocks or asks to log in, are only sent to that site (normal cookie rules), and this can be turned off in the settings.
 - The installer can only run the commands listed in [`installers.json`](installers.json), picked by tool and option index. The page never sends a command, and every install needs the user's confirmation.
@@ -173,6 +184,7 @@ Send an `X-Lang: en` or `X-Lang: fr` header to get error messages in that langua
 
 ```
 server.py          HTTP server + yt-dlp logic (Python standard library, plus yt-dlp)
+localserver.py     health, restart, port takeover, stop on last page, version check (shared with the other tools, copied as-is)
 recovery.py        error classification, automatic fixes, per-site memory, nightly update + reload
 site_fixes/        local yt-dlp extractor plugins (git-ignored, see its README)
 static/index.html  interface (vanilla HTML/CSS/JS, single file, EN/FR string catalog)
@@ -180,7 +192,7 @@ tests/             unit tests (python -m unittest discover tests)
 installers.json    install commands offered for ffmpeg and Deno, per OS
 start.sh           launcher for macOS / Linux
 start.bat          launcher for Windows
-data/              config.json, history.json, sites.json, update.json (git-ignored)
+data/              config.json, history.json, sites.json, update.json, update_check.json (git-ignored)
 ```
 
 ## License
