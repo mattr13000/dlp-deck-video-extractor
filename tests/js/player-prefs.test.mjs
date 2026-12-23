@@ -20,16 +20,18 @@ test("player preferences validate defaults and round-trip booleans", () => {
       stored = value;
     },
   };
-  stored = '{"player_auto":"false","player_shuffle":1}';
+  stored = '{"player_auto":"false","player_shuffle":1,"player_repeat":"invalid"}';
   loadPrefs();
-  assert.deepEqual(playbackPrefs, { automatic: true, shuffle: false });
+  assert.deepEqual(playbackPrefs, { automatic: true, shuffle: false, repeat: "off" });
   playbackPrefs.automatic = false;
   playbackPrefs.shuffle = true;
+  playbackPrefs.repeat = "all";
   savePrefs();
+  assert.equal(JSON.parse(stored).player_repeat, "all");
   assert.equal(JSON.parse(stored).player_auto, false);
   assert.equal(JSON.parse(stored).player_shuffle, true);
   playbackPrefs.automatic = true;
   playbackPrefs.shuffle = false;
   loadPrefs();
-  assert.deepEqual(playbackPrefs, { automatic: false, shuffle: true });
+  assert.deepEqual(playbackPrefs, { automatic: false, shuffle: true, repeat: "all" });
 });

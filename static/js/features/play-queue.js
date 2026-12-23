@@ -1,4 +1,4 @@
-// Track a snapshot of files and traverse the current order without wrapping.
+// Track a snapshot of files, traverse its order and calculate passage boundaries.
 export class PlayQueue {
   constructor(items, path, random = Math.random) {
     this.items = items.map(item => ({ ...item }));
@@ -21,16 +21,19 @@ export class PlayQueue {
 
   fail() { this.failed.add(this.index); }
 
-  adjacent(direction) {
-    let position = this.position + direction;
-    for (; position >= 0 && position < this.order.length; position += direction) {
+  adjacent(direction, wrap = false) {
+    const length = this.order.length;
+    for (let offset = 1; offset < length; offset++) {
+      const next = this.position + offset * direction;
+      if (!wrap && (next < 0 || next >= length)) break;
+      const position = (next + length) % length;
       if (!this.failed.has(this.order[position])) return position;
     }
     return -1;
   }
 
-  move(direction) {
-    const position = this.adjacent(direction);
+  move(direction, wrap = false) {
+    const position = this.adjacent(direction, wrap);
     if (position === -1) return false;
     this.position = position;
     return true;
@@ -51,4 +54,14 @@ export class PlayQueue {
     }
     this.select(current);
   }
+}
+
+export function setPassagePoint(passage, point, time) {
+  if (point === "a") return time < passage.b ? { ...passage, a: time } : { a: time };
+  if (passage.a === undefined || time <= passage.a) return null;
+  return { ...passage, b: time };
+}
+
+export function passageTarget({ a, b }, time, ended) {
+  return b !== undefined && (ended || time >= b) ? a : undefined;
 }

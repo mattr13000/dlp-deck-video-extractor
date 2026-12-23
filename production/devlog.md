@@ -1,5 +1,17 @@
 # Developer log
 
+Newest first. Include the ticket ID and title, What, Why and Next.
+
+## APP-18 (Loop a file, the queue or a passage)
+- What: Use the same verb form as the other French buttons for the passage controls.
+- Why: The review found labels that did not match the rest of the interface.
+- Next: None.
+
+## APP-18 (Loop a file, the queue or a passage)
+- What: Added remembered repeat modes and temporary A to B passage loops in the player.
+- Why: Listen to a file, queue or passage repeatedly without restarting playback by hand.
+- Next: None.
+
 ## APP-17 (Play Library files one after another)
 - What: Focus the media when the player opens and changes file, keep the shortcuts active on it, and show status text only for problems.
 - Why: The review found that Space closed the player just after opening it, and that K and Shift+N stopped working after a click on the video.
@@ -9,8 +21,6 @@
 - What: Play the visible Library results in one dialog with automatic next, previous, shuffle and a selectable queue.
 - Why: Let people watch or listen continuously across Library files.
 - Next: Add repeat modes in APP-18.
-
-Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-16 (Search, sort and filter the Library)
 - What: Announce the number of files shown rather than a library total, and offer Clear only when it can help.

@@ -1,11 +1,11 @@
 // Play one file or a Library snapshot in the modal with persistent media controls.
 import { openDialog } from "../core/dialog.js";
 import { $, onClick } from "../core/dom.js";
-import { baseName, fileUrl, VIDEO_EXT } from "../core/format.js";
+import { baseName, fileUrl, fmtTime, VIDEO_EXT } from "../core/format.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import { visibleLibraryItems } from "./library.js";
-import { PlayQueue } from "./play-queue.js";
-import { playbackPrefs, savePrefs } from "./prefs.js";
+import { passageTarget, PlayQueue, setPassagePoint } from "./play-queue.js";
+import { playbackPrefs, REPEAT_MODES, savePrefs } from "./prefs.js";
 
 let queue;
 let source;
@@ -13,6 +13,7 @@ let direction;
 let rows = [];
 let currentRow;
 let notice;
+let passage = {};
 const mediaPrefs = { volume: 1, muted: false, playbackRate: 1 };
 
 function announce(key, ...args) {
@@ -27,9 +28,25 @@ function renderNotice() {
   status.classList.toggle("visually-hidden", notice?.key === "player_selected");
 }
 
+function repeatMode() {
+  return playbackPrefs.repeat === "all" && queue.items.length < 2 ? "off" : playbackPrefs.repeat;
+}
+
+function updateLoopControls() {
+  $("#pl-repeat").textContent = t("player_repeat_" + repeatMode());
+  for (const point of ["a", "b"]) {
+    const button = $("#pl-" + point);
+    const time = passage[point];
+    button.textContent = t("player_set_" + point) + (time === undefined ? "" : " · " + fmtTime(time));
+    button.setAttribute("aria-pressed", String(time !== undefined));
+  }
+}
+
 function updateControls() {
-  $("#pl-prev").setAttribute("aria-disabled", String(queue.adjacent(-1) === -1));
-  $("#pl-next").setAttribute("aria-disabled", String(queue.adjacent(1) === -1));
+  updateLoopControls();
+  const wrap = repeatMode() === "all";
+  $("#pl-prev").setAttribute("aria-disabled", String(queue.adjacent(-1, wrap) === -1));
+  $("#pl-next").setAttribute("aria-disabled", String(queue.adjacent(1, wrap) === -1));
   $("#pl-auto").setAttribute("aria-pressed", String(playbackPrefs.automatic));
   $("#pl-shuffle").setAttribute("aria-pressed", String(playbackPrefs.shuffle));
 }
@@ -107,7 +124,8 @@ function fail(entry) {
   entry.failed = true;
   queue.fail();
   markFailure(queue.index);
-  if (playbackPrefs.automatic && rows.length && queue.move(direction)) {
+  const repeat = repeatMode();
+  if (repeat !== "one" && playbackPrefs.automatic && rows.length && queue.move(direction, repeat === "all")) {
     startCurrent("player_skipped", entry.name);
   } else {
     updateControls();
@@ -127,9 +145,43 @@ function attemptPlay(entry) {
   });
 }
 
+function loopPassage(entry, ended) {
+  const { media } = entry;
+  if (!isCurrent(entry) || entry.failed || media.ended !== ended) return false;
+  const target = passageTarget(passage, media.currentTime, ended);
+  if (target === undefined || target >= media.duration) return false;
+  media.currentTime = target;
+  if (ended) attemptPlay(entry);
+  return true;
+}
+
+function changePassage(point) {
+  if (!source || source.failed || source.media.readyState === 0) return;
+  const updated = setPassagePoint(passage, point, source.media.currentTime);
+  if (!updated) {
+    announce(passage.a === undefined ? "player_choose_a" : "player_b_after_a");
+    return;
+  }
+  passage = updated;
+  updateLoopControls();
+  announce("player_point_set", point.toUpperCase(), fmtTime(passage[point]));
+}
+
+function finishCurrent(entry) {
+  const { media } = entry;
+  if (!isCurrent(entry) || entry.failed || !media.ended || loopPassage(entry, true)) return;
+  const repeat = repeatMode();
+  if (repeat !== "one") {
+    if (!rows.length || !playbackPrefs.automatic || move(1) || repeat === "off") return;
+  }
+  media.currentTime = 0;
+  attemptPlay(entry);
+}
+
 function startCurrent(message = "player_selected", ...args) {
   const mediaFocused = document.activeElement === source?.media;
   stopMedia();
+  passage = {};
   const { path, name = baseName(path) } = queue.current;
   const media = $(VIDEO_EXT.test(path) ? "#pl-video" : "#pl-audio");
   const entry = { media, name, events: new AbortController(), failed: false };
@@ -141,10 +193,9 @@ function startCurrent(message = "player_selected", ...args) {
   if (mediaFocused) media.focus({ preventScroll: true });
   Object.assign(media, mediaPrefs);
   const options = { signal: entry.events.signal };
-  media.addEventListener("ended", () => {
-    if (!isCurrent(entry) || entry.failed || !media.ended) return;
-    if (rows.length && playbackPrefs.automatic) move(1);
-  }, options);
+  media.addEventListener("ended", () => finishCurrent(entry), options);
+  media.addEventListener("timeupdate", () => loopPassage(entry, false), options);
+  media.addEventListener("seeked", () => loopPassage(entry, false), options);
   media.addEventListener("error", () => {
     if (media.error) fail(entry);
   }, options);
@@ -154,9 +205,10 @@ function startCurrent(message = "player_selected", ...args) {
 }
 
 function move(step) {
-  if (!queue?.move(step)) return;
+  if (!queue?.move(step, repeatMode() === "all")) return false;
   direction = step;
   startCurrent();
+  return true;
 }
 
 function openPlayer(opener) {
@@ -183,6 +235,7 @@ function openPlayer(opener) {
 function resetPlayer() {
   stopMedia();
   queue = null;
+  passage = {};
   rows = [];
   currentRow = null;
   $("#pl-list").replaceChildren();
@@ -226,6 +279,20 @@ export function initPlayer() {
   dialog.addEventListener("keydown", shortcut);
   $("#pl-prev").onclick = () => move(-1);
   $("#pl-next").onclick = () => move(1);
+  $("#pl-repeat").onclick = () => {
+    const modes = queue.items.length > 1 ? REPEAT_MODES : ["off", "one"];
+    playbackPrefs.repeat = modes[(modes.indexOf(repeatMode()) + 1) % modes.length];
+    savePrefs();
+    updateControls();
+    announce("player_repeat_" + repeatMode());
+  };
+  $("#pl-a").onclick = () => changePassage("a");
+  $("#pl-b").onclick = () => changePassage("b");
+  $("#pl-clear").onclick = () => {
+    passage = {};
+    updateLoopControls();
+    announce("player_passage_cleared");
+  };
   $("#pl-auto").onclick = () => {
     playbackPrefs.automatic = !playbackPrefs.automatic;
     savePrefs();
@@ -249,6 +316,9 @@ export function initPlayer() {
   };
   onLangChange(() => {
     renderNotice();
-    if (queue) renderFailures();
+    if (queue) {
+      renderFailures();
+      updateLoopControls();
+    }
   });
 }
