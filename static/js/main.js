@@ -9,6 +9,7 @@ import { initHistory } from "./features/history.js";
 import { initLibrary } from "./features/library.js";
 import { initInstaller } from "./features/installer.js";
 import { loadPrefs, migrateOldSettings } from "./features/prefs.js";
+import { initPlayer } from "./features/player.js";
 import { initQueue } from "./features/queue.js";
 import { connectServer, initServerLink } from "./features/server-link.js";
 import { initSettings } from "./features/settings.js";
@@ -27,6 +28,7 @@ initDownload();
 initQueue();
 initHistory();
 initFiles();
+initPlayer();
 initLibrary();
 initTabs();
 

@@ -12,6 +12,8 @@ export function libraryPrefs(stored) {
   };
 }
 
+export const playbackPrefs = { automatic: true, shuffle: false };
+
 const PREFS_KEY = "dlp-deck.prefs";
 const FIELDS = ["quality", "container", "audio_format", "audio_quality"];
 
@@ -20,6 +22,8 @@ export function savePrefs() {
   for (const id of FIELDS) prefs[id] = $("#" + id).value;
   prefs.library_sort = $("#library-sort").value;
   prefs.library_filter = $("#library-filter").value;
+  prefs.player_auto = playbackPrefs.automatic;
+  prefs.player_shuffle = playbackPrefs.shuffle;
   prefs.embed_thumbnail = $("#embed_thumbnail").checked;
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
 }
@@ -28,6 +32,8 @@ export function loadPrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch {}
   p ??= {};
+  playbackPrefs.automatic = typeof p.player_auto === "boolean" ? p.player_auto : true;
+  playbackPrefs.shuffle = typeof p.player_shuffle === "boolean" ? p.player_shuffle : false;
   const library = libraryPrefs(p);
   $("#library-sort").value = library.sort;
   $("#library-filter").value = library.filter;

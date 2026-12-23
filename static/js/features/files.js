@@ -1,4 +1,4 @@
-// A downloaded file row (play, rename, save, show in folder), the player and the rename dialog.
+// A downloaded file row (play, rename, save, show in folder) and the rename dialog.
 import { openDialog } from "../core/dialog.js";
 import { api } from "../core/api.js";
 import { $, onClick } from "../core/dom.js";
@@ -35,15 +35,6 @@ function openFileDialog(id, opener, action, file) {
   }, panel);
 }
 
-function play(opener) {
-  const p = opener.dataset.play;
-  $("#pl-title").textContent = baseName(p);
-  $("#pl-body").innerHTML = VIDEO_EXT.test(p)
-    ? `<video controls autoplay src="${fileUrl(p)}"></video>`
-    : `<audio controls autoplay src="${fileUrl(p)}"></audio>`;
-  openFileDialog("#player", opener, "play", () => p);
-}
-
 function openRename(opener) {
   const p = opener.dataset.rename;
   const file = { path: p };
@@ -68,11 +59,8 @@ async function submitRename(e) {
 }
 
 export function initFiles() {
-  onClick("[data-play]", play);
   onClick("[data-rename]", openRename);
   onClick("[data-reveal]", el => api("/api/open", { path: el.dataset.reveal }).catch(err => toast(err.message, true)));
-  $("#pl-close").onclick = () => $("#player").close();
-  $("#player").addEventListener("close", () => { $("#pl-body").innerHTML = ""; });
   $("#rename-form").onsubmit = submitRename;
   $("#rn-cancel").onclick = () => $("#renamer").close();
 }

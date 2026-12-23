@@ -70,6 +70,8 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 
 The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file in the browser; Rename, Save and Show work as in the queue. What can be played depends on the browser's codecs.
 
+Playback follows the Library cards visible when you open the player. Use Previous, Next or the file list to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.
+
 Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards, and for the other results when sorting by duration. They are kept in `data/library/`; previews unused for a week are deleted.
 
 ## Automatic recovery
@@ -222,11 +224,11 @@ dlp_deck/
                            static_files.py (UI files, downloads with Range), status.py (/api/status, /api/config)
 static/
   index.html               page structure only
-  css/                     one stylesheet per area (base, controls, header, composer, tabs, jobs, library, settings, dialogs, toast)
+  css/                     one stylesheet per area (base, controls, header, composer, tabs, jobs, library, settings, dialogs, player, toast)
   js/main.js               wires every feature, then starts
   js/core/                 dom, api, format, toast, shared state
   js/i18n/                 i18n.js (t(), language switch), en.js, fr.js
-  js/features/             one module per feature: analysis, filename, download, queue, history, library, files (player, rename),
+  js/features/             one module per feature: analysis, filename, download, queue, history, library, player, play-queue, files (rename),
                            status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
 site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
 tests/                     unit tests (python -m unittest discover -s tests -t .)
