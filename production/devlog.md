@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-11 (Fill in the release sheet)
+- What: Document versioning, publication, update checks and rollback for ZIP and Git installs.
+- Why: Give maintainers a release procedure and users a way to verify or roll back an update.
+- Next: Create the user changelog during the first approved release.
+
 ## APP-7 (Bring the JavaScript up to the style rules)
 - What: Split dense statements, translations and render expressions into readable JavaScript.
 - Why: Meet the harness style rules while preserving output and behavior.
