@@ -52,3 +52,16 @@ test("preserves source and diagnostic web URLs, HTTP statuses and versions", () 
     app.status = previous;
   }
 });
+
+test("redacts extended-length Windows paths", () => {
+  const paths = [
+    String.raw`\\?\C:\Users\Jo\clip.mp4`,
+    String.raw`\\\\?\\C:\\Users\\Jo\\clip.mp4`,
+    String.raw`\\?\UNC\nas\Jo\clip.mp4`,
+    String.raw`\\.\D:\Jo\clip.mp4`,
+  ];
+  for (const path of paths) {
+    const report = errorReport({ url, error: `Cannot open ${path}: denied` });
+    assert.match(report, /^Error: Cannot open \[local path\]: denied$/m, path);
+  }
+});

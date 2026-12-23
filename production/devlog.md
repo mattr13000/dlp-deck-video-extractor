@@ -3,6 +3,11 @@
 Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-4 (Remove local paths from copied error reports)
+- What: Also redact Windows extended-length paths that start with \\?\ or \\.\.
+- Why: The review found that the drive and user folder after this prefix stayed in the report.
+- Next: None.
+
+## APP-4 (Remove local paths from copied error reports)
 - What: Replace local paths in copied errors, attempts and logs with [local path].
 - Why: Let users share diagnostic reports without exposing local folder names.
 - Next: None.

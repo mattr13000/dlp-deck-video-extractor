@@ -5,7 +5,9 @@ import { t } from "../i18n/i18n.js";
 
 export const copyLogsBtn = attr => `<button class="btn small ghost" ${attr}>${esc(t("copy_logs"))}</button>`;
 
-const localRoot = String.raw`(?:file:\/\/(?:\/?[a-z]:)?|[a-z]:[\\/]|\\{2,}|\/{1,2})(?=[^\s"'<>])`;
+// Windows extended-length paths put \\?\ or \\.\ before the drive.
+const longPrefix = String.raw`\\{2,}[?.]\\+(?:[a-z]:[\\/])?`;
+const localRoot = String.raw`(?:${longPrefix}|file:\/\/(?:\/?[a-z]:)?|[a-z]:[\\/]|\\{2,}|\/{1,2})(?=[^\s"'<>])`;
 const webUrl = String.raw`https?:\/\/[^\s"'<>]+`;
 // Unquoted paths can contain spaces. Stop at common diagnostic separators or the next path.
 const pathTail = String.raw`(?:(?![ \t]+(?:[-=]>|${localRoot}|${webUrl}))[^\r\n"'<>:;|,])*`;
