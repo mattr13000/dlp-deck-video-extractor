@@ -14,7 +14,7 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--accen
 a.btn { text-decoration: none; color: var(--text); display: inline-block; }
 .btn { border: 1px solid var(--line); background: var(--panel-2); padding: 9px 16px; border-radius: 10px;
   cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; }
-.btn:hover { border-color: #3a4150; background: #232835; }
+.btn:hover { border-color: var(--button-hover-border); background: var(--button-hover-surface); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }

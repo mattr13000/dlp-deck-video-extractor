@@ -33,4 +33,6 @@ migrateOldSettings();
 setLang(pickLang(null));   // also renders the queue and the history for the first time
 loadPrefs();
 connectServer();
-refreshStatus().then(() => { if (!storedLang() && app.status.os_lang && app.status.os_lang !== lang) setLang(app.status.os_lang); });
+refreshStatus().then(() => {
+  if (!storedLang() && app.status.os_lang && app.status.os_lang !== lang) setLang(app.status.os_lang);
+});

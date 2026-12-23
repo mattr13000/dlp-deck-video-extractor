@@ -3,8 +3,18 @@
   --bg: #0e1014; --panel: #161920; --panel-2: #1c2029; --line: #272c37;
   --text: #e8eaf0; --muted: #8b92a3; --accent: #7cf2c4; --accent-ink: #062a1d;
   --warn: #ffcf6e; --err: #ff7a85; --info: #8ab4ff; --cancel: #ff9f43;
+  --error-border: #5a2c33;
+  --error-surface: #22121580;
+  --success-border: #2c5a49;
+  --warning-border: #5a4a24;
+  --warning-surface: #221d10;
+  --button-hover-border: #3a4150;
+  --button-hover-surface: #232835;
+  --video-surface: #000;
   --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* Set the token on the pseudo-element so it can resolve locally. */
+dialog::backdrop { --dialog-backdrop: #000a; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--text);

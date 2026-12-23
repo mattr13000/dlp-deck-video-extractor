@@ -35,4 +35,5 @@ def new_job(url: str, options: dict, title: str | None = None, jid: str | None =
 
 def public(job: dict) -> dict:
     """The job as the page sees it."""
-    return {k: v for k, v in job.items() if not k.startswith("_")}
+    with STATE.lock:   # a worker may be adding keys
+        return {k: v for k, v in job.items() if not k.startswith("_")}
