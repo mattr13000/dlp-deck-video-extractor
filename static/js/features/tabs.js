@@ -2,9 +2,10 @@
 import { $, $$ } from "../core/dom.js";
 import { refreshHistory } from "./history.js";
 import { refreshLibrary } from "./library.js";
+import { refreshPlaylists } from "./playlists.js";
 import { refreshStatus } from "./status.js";
 
-const TABS = ["queue", "history", "library", "settings"];
+const TABS = ["queue", "history", "library", "playlists", "settings"];
 
 export function tabForKey(name, key) {
   const index = TABS.indexOf(name);
@@ -27,6 +28,7 @@ export function showTab(name) {
   if (focusInTabs) $("#select-" + name).focus();
   if (name === "history") refreshHistory();
   if (name === "library") refreshLibrary();
+  if (name === "playlists") refreshPlaylists();
   if (name === "settings") refreshStatus();
 }
 

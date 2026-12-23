@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-21 (Square thumbnails and a Playlists tab)
+- What: Show Library thumbnails as squares of the same width, and move playlists to their own tab beside the Library.
+- Why: The user asked for both after trying the Library.
+- Next: None.
+
 ## APP-20 (Create a playlist from a downloaded playlist)
 - What: Identify a source by its page address when yt-dlp's id is shared by several sources, and recognize known items by their id.
 - Why: The review found that unrelated sources could share one playlist, and that items were added twice when their position at the source changed.

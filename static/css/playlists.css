@@ -1,9 +1,8 @@
-/* Wrap playlist controls and long file names within the Library and dialog. */
+/* Wrap playlist controls and long file names within the tab and dialog. */
 .playlist-controls .field, #playlist-select, #playlist-destination { min-width: 0; max-width: 100%; }
-#playlists-panel { margin-top: 12px; }
 .playlist-controls { align-items: flex-end; }
 #playlist-items > li { padding-block: 10px; border-bottom: 1px solid var(--line); }
 #playlist-items .btn, #playlist-dialog-detail { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
-#playlists-panel [aria-disabled="true"] { color: var(--muted); cursor: default; }
+#tab-playlists [aria-disabled="true"] { color: var(--muted); cursor: default; }
 #playlist-items .hint { display: block; }
 #playlist-feedback p:empty, #playlist-dialog-feedback p:empty { margin: 0; }
