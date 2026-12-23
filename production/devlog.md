@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-3 (Keep yt-dlp stable during a manual update)
+- What: Build each attempt's options after the update wait, count recovery checks as use of yt-dlp, and keep all tests away from the user's data folder.
+- Why: The review found that a waiting download mixed the old and new yt-dlp, failed once, and then sent browser cookies to the site for no reason.
+- Next: None.
+
 ## APP-11 (Fill in the release sheet)
 - What: Document versioning, publication, update checks and rollback for ZIP and Git installs.
 - Why: Give maintainers a release procedure and users a way to verify or roll back an update.
@@ -45,6 +50,11 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 ## APP-2 (Never run the same download twice)
 - What: Reserve a link and mode atomically and allow only the current queued run to start.
 - Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.
+- Next: None.
+
+## APP-3 (Keep yt-dlp stable during a manual update)
+- What: Refuse manual updates while yt-dlp is busy and make new yt-dlp calls wait for a running update.
+- Why: Replacing the package during a download or analysis can cause it to fail.
 - Next: None.
 
 ## APP-1 (Make the harness checks cover this app)
