@@ -21,7 +21,7 @@ export default {
   library_empty: "Bibliothèque vide. Télécharge un fichier ou ajoute un média au dossier de sortie.",
   library_unavailable: "Le dossier de sortie est introuvable ou illisible.",
   library_error: "Impossible de charger la bibliothèque.",
-  library_count: n => `${n} fichiers dans la bibliothèque`,
+  library_count: n => `${n} ${n === 1 ? "fichier affiché" : "fichiers affichés"}`,
   library_search: "Rechercher par titre",
   library_sort: "Trier par",
   library_filter: "Type de média",

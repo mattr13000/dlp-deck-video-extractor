@@ -3,6 +3,11 @@
 Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-16 (Search, sort and filter the Library)
+- What: Announce the number of files shown rather than a library total, and offer Clear only when it can help.
+- Why: The review found a misleading count under a filter and a useless button in an empty library.
+- Next: None.
+
+## APP-16 (Search, sort and filter the Library)
 - What: Add title search, media type filtering, and sorting by date, title, or duration.
 - Why: Make files easier to find as the Library grows.
 - Next: Use the visible order for the playback queue in APP-17.

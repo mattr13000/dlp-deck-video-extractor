@@ -1,4 +1,4 @@
-﻿// Search, ordering and stored Library choices.
+// Search, ordering and stored Library choices.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orderLibrary } from "../../static/js/features/library-filter.js";

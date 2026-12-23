@@ -4,7 +4,6 @@ import { $ } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { fileActions, onRenamed } from "./files.js";
-
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -142,7 +141,6 @@ function drop(entry) {
   entry.card.remove();
 }
 
-
 function reconcile(items) {
   const paths = new Set(items.map(item => item.path));
   let changed = false;
@@ -204,7 +202,7 @@ function applyOrder() {
   }
   const clear = $("#library-clear");
   const { search, filter } = controls();
-  const canClear = !ordered.length && Boolean(search.trim() || filter !== "all");
+  const canClear = cards.size > 0 && !ordered.length && Boolean(search.trim() || filter !== "all");
   if (!canClear && document.activeElement === clear) $("#library-search").focus({ preventScroll: true });
   clear.hidden = !canClear;
   deferOrder = false;

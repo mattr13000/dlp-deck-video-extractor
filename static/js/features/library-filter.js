@@ -1,4 +1,4 @@
-﻿// Compute the displayed Library order without modifying the source list.
+// Compute the displayed Library order without modifying the source list.
 export const LIBRARY_SORTS = ["newest", "oldest", "title", "shortest", "longest"];
 export const LIBRARY_FILTERS = ["all", "video", "audio"];
 

@@ -1,7 +1,6 @@
 // Download and Library preferences remembered in localStorage.
 import { $, $$ } from "../core/dom.js";
 import { app } from "../core/state.js";
-
 import { LIBRARY_FILTERS, LIBRARY_SORTS } from "./library-filter.js";
 
 export function libraryPrefs(stored) {

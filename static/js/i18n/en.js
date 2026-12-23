@@ -21,7 +21,7 @@ export default {
   library_empty: "The library is empty. Download a file or add media to the output folder.",
   library_unavailable: "The output folder is missing or unreadable.",
   library_error: "Could not load the library.",
-  library_count: n => `${n} files in the library`,
+  library_count: n => `${n} ${n === 1 ? "file" : "files"} shown`,
   library_search: "Search by title",
   library_sort: "Sort by",
   library_filter: "Media type",
