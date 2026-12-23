@@ -109,6 +109,7 @@
     <button data-tab="queue" id="select-queue" role="tab" aria-controls="tab-queue" aria-selected="true" tabindex="0" class="on"><span data-i18n="tab_queue"></span><span class="count" id="c-queue"></span></button>
     <button data-tab="history" id="select-history" role="tab" aria-controls="tab-history" aria-selected="false" tabindex="-1"><span data-i18n="tab_history"></span><span class="count" id="c-history"></span></button>
     <button data-tab="library" id="select-library" role="tab" aria-controls="tab-library" aria-selected="false" tabindex="-1" data-i18n="tab_library"></button>
+    <button data-tab="playlists" id="select-playlists" role="tab" aria-controls="tab-playlists" aria-selected="false" tabindex="-1" data-i18n="playlists"></button>
     <button data-tab="settings" id="select-settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="tab_settings"></button>
   </nav>
 
@@ -125,21 +126,6 @@
   </section>
 
   <section id="tab-library" role="tabpanel" aria-labelledby="select-library" tabindex="0" hidden>
-    <div class="row playlist-controls">
-      <button id="playlists-toggle" type="button" class="btn" aria-expanded="false" aria-controls="playlists-panel" data-i18n="playlists"></button>
-    </div>
-    <section id="playlists-panel" aria-labelledby="playlists-toggle" hidden>
-      <div class="row playlist-controls">
-        <label class="field"><span data-i18n="playlist_choose"></span><select id="playlist-select"></select></label>
-        <button id="playlist-create" type="button" class="btn" data-i18n="playlist_create"></button>
-        <button id="playlist-rename" type="button" class="btn" data-i18n="rename"></button>
-        <button id="playlist-delete" type="button" class="btn" data-i18n="playlist_delete"></button>
-        <button id="playlist-play" type="button" class="btn" data-i18n="playlist_play_all"></button>
-      </div>
-      <p id="playlist-empty" class="empty" hidden></p>
-      <ol id="playlist-items"></ol>
-    </section>
-    <div id="playlist-feedback"><p id="playlist-status" role="status" aria-atomic="true"></p></div>
     <div class="row library-controls">
       <label class="field"><span data-i18n="library_search"></span>
         <input id="library-search" type="text"></label>
@@ -161,6 +147,19 @@
     <p id="library-status" class="empty" role="status" aria-atomic="true"></p>
     <button id="library-clear" class="btn library-clear" type="button" data-i18n="library_clear" hidden></button>
     <div id="library-cards" class="library-grid"></div>
+  </section>
+
+  <section id="tab-playlists" role="tabpanel" aria-labelledby="select-playlists" tabindex="0" hidden>
+    <div class="row playlist-controls">
+      <label class="field"><span data-i18n="playlist_choose"></span><select id="playlist-select"></select></label>
+      <button id="playlist-create" type="button" class="btn" data-i18n="playlist_create"></button>
+      <button id="playlist-rename" type="button" class="btn" data-i18n="rename"></button>
+      <button id="playlist-delete" type="button" class="btn" data-i18n="playlist_delete"></button>
+      <button id="playlist-play" type="button" class="btn" data-i18n="playlist_play_all"></button>
+    </div>
+    <p id="playlist-empty" class="empty" hidden></p>
+    <ol id="playlist-items"></ol>
+    <div id="playlist-feedback"><p id="playlist-status" role="status" aria-atomic="true"></p></div>
   </section>
 
   <section id="tab-settings" role="tabpanel" aria-labelledby="select-settings" tabindex="0" hidden>

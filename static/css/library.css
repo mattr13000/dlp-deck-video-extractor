@@ -7,7 +7,7 @@
 .library-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .library-play { display: grid; gap: 8px; width: 100%; color: inherit; font: inherit; text-align: start;
   border: 0; border-radius: var(--radius); background: transparent; padding: 0; cursor: pointer; }
-.library-cover { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden;
+.library-cover { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--panel-2); color: var(--muted); }
 .library-cover::before { content: "▶"; grid-area: 1 / 1; }
 .library-cover img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; visibility: hidden; min-height: 0; }

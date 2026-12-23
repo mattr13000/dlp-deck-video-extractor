@@ -1,4 +1,4 @@
-// Manage playlists from the Library and hand a playable snapshot to the shared player.
+// Manage playlists in their tab and hand a playable snapshot to the shared player.
 import { api } from "../core/api.js";
 import { openDialog } from "../core/dialog.js";
 import { $, onClick } from "../core/dom.js";
@@ -65,7 +65,7 @@ function play(opener, path) {
   const selection = playlistPlayback(current()?.items ?? [], path);
   if (!selection) return;
   openPlayer(opener, { ...selection, replacement: () => path && findButton(path, "play"),
-    fallback: $("#playlists-toggle") });
+    fallback: $("#tab-playlists") });
 }
 
 function rowFor(item, index, entries) {
@@ -117,7 +117,7 @@ function render() {
   }
 }
 
-function refresh() {
+export function refreshPlaylists() {
   if (dragged) return Promise.resolve();
   if (loading) return loading;
   loading = api(endpoint).then(data => {
@@ -148,7 +148,7 @@ async function change(request) {
     const result = await api(endpoint, request);
     if (request.action === "create" || request.action === "add") selected = result.id;
     snapshot = undefined;
-    await refresh();
+    await refreshPlaylists();
     say();
     return result;
   } catch (error) {
@@ -189,7 +189,7 @@ function updateEditor() {
 async function openEditor(opener, action, path) {
   const dialog = $("#playlist-dialog");
   if (editor || opener.getAttribute("aria-disabled") === "true") return;
-  if (action === "add") await refresh();
+  if (action === "add") await refreshPlaylists();
   if (editor) return;
   const playlist = current();
   editor = { action, path, playlist };
@@ -206,7 +206,8 @@ async function openEditor(opener, action, path) {
     editor = null;
   }, { once: true });
   openDialog(dialog, opener, () => path && [...document.querySelectorAll("[data-playlist-add]")]
-    .find(el => el.dataset.playlistAdd === path && !el.closest("[hidden]")), $("#playlists-toggle"));
+    .find(el => el.dataset.playlistAdd === path && !el.closest("[hidden]")),
+    $(path ? "#library-search" : "#tab-playlists"));
   if (action === "delete") {
     $("#playlist-cancel").focus();
   } else if (!$("#playlist-name-field").hidden) {
@@ -257,17 +258,11 @@ function initDrag() {
   list.addEventListener("dragend", () => {
     if (!dragged) return;
     dragged = null;
-    refresh();
+    refreshPlaylists();
   });
 }
 
 export function initPlaylists() {
-  $("#playlists-toggle").onclick = event => {
-    const panel = $("#playlists-panel");
-    panel.hidden = !panel.hidden;
-    event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
-    if (!panel.hidden) refresh();
-  };
   $("#playlist-select").onchange = event => {
     selected = event.target.value;
     say();
@@ -282,7 +277,7 @@ export function initPlaylists() {
   $("#playlist-form").onsubmit = submitEditor;
   $("#playlist-cancel").onclick = () => $("#playlist-dialog").close();
   initDrag();
-  onRenamed(() => { if (!$("#playlists-panel").hidden) return refresh(); });
+  onRenamed(() => { if (!$("#tab-playlists").hidden) return refreshPlaylists(); });
   onLangChange(() => {
     render();
     if (editor) {
@@ -292,6 +287,6 @@ export function initPlaylists() {
     if (feedback) say(...feedback);
   });
   setInterval(() => {
-    if (!document.hidden && !$("#tab-library").hidden && !$("#playlists-panel").hidden && !saving) refresh();
+    if (!document.hidden && !$("#tab-playlists").hidden && !saving) refreshPlaylists();
   }, 2500);
 }
