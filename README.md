@@ -82,6 +82,7 @@ Every failure is sorted into a class from the yt-dlp exception (HTTP status, err
 - **Impersonation** uses yt-dlp's `--impersonate chrome` (needs `curl_cffi`, installed by the launchers and by **Update yt-dlp**).
 - **Cookies** come from the first browser whose cookies can be read (Firefox first: recent Chrome on Windows encrypts them in a way yt-dlp cannot read). The browser can be forced in the settings.
 - **Nightly update**: `pip install -U --pre yt-dlp`, at most once a day, only when no other download is running, then yt-dlp is reloaded without restarting the server.
+- **Manual update**: Settings refuses the update immediately if yt-dlp is in use by a download or analysis, or if an update is already in progress. Downloads and analyses that reach yt-dlp during a manual update wait until the update and any hot reload finish.
 - What worked is remembered per site in `data/sites.json`, so the next link from that site starts with it (the generic extractor is never remembered). **Settings › Forget** clears it.
 - A watchdog retries downloads that stop moving (no new bytes for 2 min, or no sign of life from yt-dlp for 4 min).
 
@@ -168,7 +169,7 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 | GET | `/api/history` | history |
 | POST | `/api/config` | any of `{output_dir, auto_update, auto_cookies, cookies_browser}` |
 | POST | `/api/sites/clear` | forget the fixes remembered per site |
-| POST | `/api/update` | yt-dlp nightly + extras, hot reload when idle → `{ok, changed, reloaded, restart}` |
+| POST | `/api/update` | yt-dlp nightly + extras, hot reload when idle → `{ok, changed, reloaded, restart}`; HTTP 409 if busy |
 | GET | `/file?path=...` | serves a downloaded file (Range requests supported) |
 | GET | `/api/setup` | dependencies, install options for this OS, install progress |
 | POST | `/api/setup/install` | `{tool, option}` → runs one of the commands from `dlp_deck/dependencies/installers.json` |

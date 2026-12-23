@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-3 (Keep yt-dlp stable during a manual update)
+- What: Refuse manual updates while yt-dlp is busy and make new yt-dlp calls wait for a running update.
+- Why: Replacing the package during a download or analysis can cause it to fail.
+- Next: None.
+
 ## APP-1 (Make the harness checks cover this app)
 - What: Run Python and UI tests by default, scan static assets with both linters, and record the desktop-only target.
 - Why: Give later tickets checks that cover the app's Python and browser code.

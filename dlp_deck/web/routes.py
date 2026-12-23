@@ -124,8 +124,9 @@ def post_forget_sites(_body):
 
 
 def post_update(_body):
-    # nightly + all extras (curl_cffi included); hot reload when no download is running
     res = RECOVERY.update(nightly=True, full=True)
+    if res is None:
+        raise AppError("ytdlp_busy", 409)
     return {**res, "restart": res["changed"] and not res["reloaded"]}
 
 
