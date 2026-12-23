@@ -3,6 +3,7 @@ import { api } from "../core/api.js";
 import { openDialog } from "../core/dialog.js";
 import { $, onClick } from "../core/dom.js";
 import { baseName } from "../core/format.js";
+import { toast } from "../core/toast.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import { onRenamed } from "./files.js";
 import { openPlayer } from "./player.js";
@@ -148,7 +149,7 @@ async function change(request) {
     if (request.action === "create" || request.action === "add") selected = result.id;
     snapshot = undefined;
     await refresh();
-    say(result.duplicate ? "playlist_duplicate" : null);
+    say();
     return result;
   } catch (error) {
     say(error.data?.code || "playlist_save_error");
@@ -226,7 +227,12 @@ async function submitEditor(event) {
   if (action === "rename" || action === "delete") request.id = playlist.id;
   if (request.action === "create" || action === "rename") request.name = $("#playlist-name").value;
   const active = editor;
-  if (await change(request) && active === editor) $("#playlist-dialog").close();
+  const result = await change(request);
+  if (!result) return;
+  if (active === editor) $("#playlist-dialog").close();
+  if (action === "add") {
+    toast(result.duplicate ? t("playlist_duplicate") : t("playlist_added", current()?.name ?? ""));
+  }
 }
 
 function initDrag() {
