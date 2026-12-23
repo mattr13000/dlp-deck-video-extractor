@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-2 (Never run the same download twice)
+- What: Let a finished resume be cleared, copy jobs for the page under the queue lock, and test the remaining queue guarantees, also on Python 3.10.
+- Why: The review found a done card that could not be removed, a rare failed answer on Resume, and tests that missed or could not run some cases.
+- Next: None.
+
 ## APP-7 (Bring the JavaScript up to the style rules)
 - What: Split dense statements, translations and render expressions into readable JavaScript.
 - Why: Meet the harness style rules while preserving output and behavior.

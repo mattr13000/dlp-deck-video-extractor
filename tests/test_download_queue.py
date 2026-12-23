@@ -5,7 +5,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import DEFAULT, Mock, patch
 
 
 class LockGate:
@@ -38,10 +38,15 @@ class LockGate:
 
 
 class DownloadQueueTest(unittest.TestCase):
+    def enter_context(self, context):   # TestCase.enterContext needs Python 3.11
+        value = context.__enter__()
+        self.addCleanup(context.__exit__, None, None, None)
+        return value
+
     def setUp(self):
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.dict("os.environ", {"DLP_DECK_DATA_DIR": str(folder)}))
-        self.enterContext(patch.dict(sys.modules))
+        folder = Path(self.enter_context(tempfile.TemporaryDirectory()))
+        self.enter_context(patch.dict("os.environ", {"DLP_DECK_DATA_DIR": str(folder)}))
+        self.enter_context(patch.dict(sys.modules))
         for name in list(sys.modules):
             if name == "dlp_deck" or name.startswith("dlp_deck."):
                 del sys.modules[name]
@@ -50,12 +55,12 @@ class DownloadQueueTest(unittest.TestCase):
         self.state = self.actions.STATE
         self.state.config["output_dir"] = str(folder / "output")
         self.url = "https://example.test/video"
-        self.download = self.enterContext(patch.object(self.runner.RECOVERY, "run"))
+        self.download = self.enter_context(patch.object(self.runner.RECOVERY, "run"))
         self.download.return_value = ((None, []), Mock(labels=list), None)
-        self.enterContext(patch.object(self.runner, "_attempt_fn"))
+        self.enter_context(patch.object(self.runner, "_attempt_fn"))
 
     def paused_thread(self, gate, target):
-        self.enterContext(patch.object(self.state, "lock", gate))
+        self.enter_context(patch.object(self.state, "lock", gate))
         errors = []
 
         def run():
@@ -77,7 +82,7 @@ class DownloadQueueTest(unittest.TestCase):
 
     def capture_workers(self):
         queued = []
-        threads = self.enterContext(patch.object(self.actions, "threading", wraps=threading))
+        threads = self.enter_context(patch.object(self.actions, "threading", wraps=threading))
         threads.Thread.side_effect = lambda *, target, args, daemon: Mock(
             start=lambda: queued.append((target, args))
         )
@@ -130,3 +135,60 @@ class DownloadQueueTest(unittest.TestCase):
             target(*args)
         self.download.assert_called_once()
         self.assertEqual(job["status"], "done")
+        self.actions.clear_finished()
+        self.assertEqual(self.state.jobs, {}, "a finished resume can be cleared")
+
+    def assert_locked(self, *args, **kwargs):
+        """Fail when another thread could change the queue now."""
+        free = []
+
+        def probe():
+            if self.state.lock.acquire(blocking=False):
+                self.state.lock.release()
+                free.append(True)
+
+        other = threading.Thread(target=probe)
+        other.start()
+        other.join(5)
+        self.assertEqual(free, [], "The queue lock is not held")
+        return DEFAULT
+
+    def test_cancel_and_public_copy_hold_the_queue_lock(self):
+        self.capture_workers()
+        job = self.actions.create_job(self.url, {"mode": "video"})
+        job["_cancel"] = Mock(set=Mock(side_effect=self.assert_locked))
+        self.actions.cancel_job(job)
+        job["_cancel"].set.assert_called_once()
+
+        class WatchedJob(dict):
+            def items(watched):
+                self.assert_locked()
+                return super().items()
+
+        self.assertEqual(self.actions.public(WatchedJob(job))["status"], "cancelled")
+
+    def test_resume_refuses_a_link_already_running(self):
+        queued = self.capture_workers()
+        stopped = self.actions.new_job(self.url, {"mode": "video"})
+        stopped["status"] = "cancelled"
+        self.state.jobs[stopped["id"]] = stopped
+        self.actions.create_job(self.url, {"mode": "video"})
+        with self.assertRaises(self.actions.AppError) as refused:
+            self.actions.resume_job(stopped)
+        self.assertEqual(refused.exception.args[0], "already_running")
+        self.assertEqual(stopped["status"], "cancelled")
+        self.assertEqual(len(queued), 1)
+
+    def test_final_status_and_cleanup_change_together(self):
+        queued = self.capture_workers()
+        failed = self.runner.RecoveryFailed(Exception("refused"), "other", None, [])
+        for outcome, status in ((DEFAULT, "done"), (failed, "error"), (OSError("disk full"), "error")):
+            with self.subTest(outcome=outcome):
+                queued.clear()
+                self.download.side_effect = None if outcome is DEFAULT else outcome
+                job = self.actions.create_job(self.url, {"mode": "video"})
+                (target, args), = queued
+                with patch.object(self.runner, "_finish", side_effect=self.assert_locked) as finish:
+                    target(*args)
+                finish.assert_called_once()
+                self.assertEqual(job["status"], status)

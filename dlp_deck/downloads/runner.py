@@ -129,6 +129,7 @@ def _finish(job: dict) -> None:
             job["temp_bytes"], job["interrupted"] = size, reason
         save_pending(job, reason)
     else:
+        job["temp_bytes"] = 0   # a card without partial files can be cleared
         drop_pending(job)
     if job["status"] == "done":
         STATE.add_history({

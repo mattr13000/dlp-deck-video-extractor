@@ -91,7 +91,7 @@ def discard_job(job: dict) -> int:
             raise AppError("job_running", 409)   # yt-dlp still writes there
         freed = temp_size(job)
         del STATE.jobs[job["id"]]
-        drop_pending(job)
+    drop_pending(job)   # no longer registered: slow disks must not block the other downloads
     return freed
 
 
