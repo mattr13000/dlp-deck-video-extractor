@@ -122,7 +122,7 @@ cd dlp-deck-video-extractor
 
 The first run creates a `.venv/` virtual environment and installs `yt-dlp[default]`, plus `curl_cffi` when the platform has it. Dependencies are installed again only when `requirements.txt` changes, so later runs no longer need the network to start.
 
-Run the Python tests with `python -m unittest discover tests` and the UI tests
+Run the Python tests with `python -m unittest discover -s tests -t .` and the UI tests
 with `node --test "tests/js/*.test.mjs"` (verified with Node.js 24).
 On the development branch, `node .harness/run.mjs check` runs both suites.
 Run `node .harness/run.mjs check lint` to report style and color violations
@@ -220,7 +220,7 @@ static/
   js/features/             one module per feature: analysis, filename, download, queue, history, files (player, rename),
                            status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
 site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
-tests/                     unit tests (python -m unittest discover tests)
+tests/                     unit tests (python -m unittest discover -s tests -t .)
 start.sh / start.bat       launchers for macOS / Linux and Windows
 data/                      config.json, history.json, sites.json, update.json, update_check.json, pending.json (git-ignored)
 ```

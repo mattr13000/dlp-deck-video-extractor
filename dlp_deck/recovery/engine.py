@@ -99,9 +99,9 @@ class Recovery(SiteMemory, YtdlpUpdater):
             on_event("attempt", n=n, steps=strat.labels())
             generation = self.generation
             try:
-                extra = strat.opts()
-                with self.gate():
-                    result = attempt(extra)
+                with self.gate():   # after a possible wait: the options hold objects of the loaded yt-dlp
+                    generation = self.generation
+                    result = attempt(strat.opts())
             except Exception as exc:
                 cls, status = classify(exc)
                 if cancelled():
@@ -149,7 +149,11 @@ class Recovery(SiteMemory, YtdlpUpdater):
                 continue
             tried.add(step)
             if step == "impersonate":
-                if strat.impersonate or not self.impersonate_available():
+                if strat.impersonate:
+                    continue
+                with self.gate():
+                    available = self.impersonate_available()
+                if not available:
                     continue
                 strat.impersonate = True
                 on_event("step", step=step, cls=cls)
@@ -158,7 +162,8 @@ class Recovery(SiteMemory, YtdlpUpdater):
                 if strat.cookies or not cfg.get("auto_cookies", True):
                     continue
                 on_event("step", step="cookies_search", cls=cls)
-                browser = self.cookie_browser()
+                with self.gate():
+                    browser = self.cookie_browser()
                 if not browser:
                     continue
                 strat.cookies = browser
