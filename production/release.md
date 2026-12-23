@@ -11,7 +11,7 @@ Use this sheet with the web-release procedure.
 
 1. On a clean `dev`, fetch `origin` and start with the dry run. Run `node .harness/run.mjs release` to see the proposed version. To check a specific version, run `node .harness/run.mjs release --version X.Y.Z`, using the chosen version in place of `X.Y.Z`.
 2. Run `node .harness/run.mjs check test test-ui lint`. Launch with `start.bat` or `./start.sh` and open `/api/health` on the local server. Its `version` must match the first seven characters of the checked-out commit. The app runs from source and has no separate build step.
-3. Commit the approved changelog on `dev`. Rerun the dry run with the chosen version. With the user's release approval, run `node .harness/run.mjs release --version X.Y.Z --apply` on `dev`. This creates the filtered local `main` commit and annotated tag together. It leaves out `.harness/`, `.agents/`, `.claude/`, `production/`, `AGENTS.md` and `CLAUDE.md`.
+3. Commit the approved changelog on `dev`. Rerun the dry run with the chosen version. With the user's release approval, run `node .harness/run.mjs release --version X.Y.Z --apply` on `dev`. This creates the filtered local `main` commit and annotated tag together. It leaves out `.github/`, `.harness/`, `.agents/`, `.claude/`, `production/`, `AGENTS.md` and `CLAUDE.md`.
 4. The maintainer running the release pushes with `git push origin dev main vX.Y.Z` once the user approves publication. Confirm that GitHub shows the tag and `main` at the same commit, then check a launched copy of the delivered code. Keep `main` as the GitHub default branch and advance it only through the filtered release command.
 
 ## Delivery

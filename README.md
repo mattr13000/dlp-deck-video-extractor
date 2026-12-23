@@ -124,9 +124,9 @@ The first run creates a `.venv/` virtual environment and installs `yt-dlp[defaul
 
 Run the Python tests with `python -m unittest discover -s tests -t .` and the UI tests
 with `node --test "tests/js/*.test.mjs"` (verified with Node.js 24).
-On the development branch, `node .harness/run.mjs check` runs both suites.
-Run `node .harness/run.mjs check lint` to report style and color violations
-in `static/`. Existing violations make that check fail.
+On the development branch, `node .harness/run.mjs check` runs both suites, plus
+the style and color checks on `static/`. GitHub runs the same command on Windows
+and Linux for every push and pull request to `dev`.
 
 `start.bat` / `start.sh` start the server again when it exits with code 3 (restart asked from the page), without opening a new tab. A normal stop closes the window; an error keeps it open (`pause`).
 
