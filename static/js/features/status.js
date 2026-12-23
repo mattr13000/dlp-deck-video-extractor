@@ -37,8 +37,11 @@ function renderBanners() {
   if (!s.ytdlp) return;
   const b = [];
   if (!s.ffmpeg) b.push([t("ffmpeg_missing"), "ffmpeg"]);
-  if (!Object.keys(s.js_runtimes || {}).length) b.push([t("js_missing"), "deno"]);
-  else if (!s.ejs) b.push([t("ejs_missing"), null]);
+  if (!Object.keys(s.js_runtimes || {}).length) {
+    b.push([t("js_missing"), "deno"]);
+  } else if (!s.ejs) {
+    b.push([t("ejs_missing"), null]);
+  }
   $("#banners").innerHTML = b.map(([text, tool]) => `<div class="banner"><span>⚠ ${esc(text)}</span>
     ${tool ? `<button class="btn small" data-install="${tool}">${esc(t("install"))}</button>` : ""}</div>`).join("");
 }

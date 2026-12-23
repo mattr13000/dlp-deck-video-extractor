@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-7 (Bring the JavaScript up to the style rules)
+- What: Split dense statements, translations and render expressions into readable JavaScript.
+- Why: Meet the harness style rules while preserving output and behavior.
+- Next: None.
+
 ## APP-5 (Return JSON errors from every API route)
 - What: Keep the real reason in unexpected errors and print their trace in the console.
 - Why: The review found that a generic message hid useful causes, such as a disconnected output drive.
