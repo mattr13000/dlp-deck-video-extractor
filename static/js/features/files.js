@@ -54,7 +54,7 @@ async function submitRename(e) {
     file.path = result.path;
     await Promise.all(renamedListeners.map(fn => fn()));
     if (renaming === file) $("#renamer").close();
-    toast(t("renamed"));
+    toast(t(result.warning ? "playlist_rename_warning" : "renamed"), Boolean(result.warning));
   } catch (err) { toast(err.message, true); }
 }
 

@@ -68,6 +68,8 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 
 ## Library
 
+Open **Playlists** in the Library to create, rename, delete, or play a collection. Use **Add to playlist** on a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files.
+
 The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file in the browser; Rename, Save and Show work as in the queue. What can be played depends on the browser's codecs.
 
 Playback follows the Library cards visible when you open the player. Use Previous, Next or the file list to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.

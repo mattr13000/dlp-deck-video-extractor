@@ -211,23 +211,24 @@ function move(step) {
   return true;
 }
 
-function openPlayer(opener) {
+export function openPlayer(opener, selection) {
   const dialog = $("#player");
   if (dialog.open) return;
-  const path = opener.dataset.play;
+  const path = selection?.path ?? opener.dataset.play;
   const library = opener.classList.contains("library-play");
-  const items = library ? visibleLibraryItems() : [{ path }];
+  const queued = library || Boolean(selection);
+  const items = selection?.items ?? (library ? visibleLibraryItems() : [{ path }]);
   queue = new PlayQueue(items, path);
   if (!queue.current) return;
   direction = 1;
-  queue.setShuffle(library && playbackPrefs.shuffle);
-  $("#pl-queue").hidden = !library;
-  if (library) renderQueue();
+  queue.setShuffle(queued && playbackPrefs.shuffle);
+  $("#pl-queue").hidden = !queued;
+  if (queued) renderQueue();
   const panel = opener.closest('[role="tabpanel"]');
   const job = opener.closest("[data-job]")?.dataset.job;
-  openDialog(dialog, opener, () => [...panel.querySelectorAll("[data-play]")].find(button =>
+  openDialog(dialog, opener, selection?.replacement ?? (() => [...panel.querySelectorAll("[data-play]")].find(button =>
     button.dataset.play === path && button.closest("[data-job]")?.dataset.job === job
-    && !button.closest("[hidden]")), library ? $("#library-search") : panel);
+    && !button.closest("[hidden]"))), selection?.fallback ?? (library ? $("#library-search") : panel));
   startCurrent();
   source.media.focus({ preventScroll: true });   // Space then plays or pauses, natively
 }
@@ -269,7 +270,7 @@ function shortcut(event) {
 
 export function initPlayer() {
   const dialog = $("#player");
-  onClick("[data-play]", openPlayer);
+  onClick("[data-play]", opener => openPlayer(opener));
   $("#pl-close").onclick = closePlayer;
   dialog.addEventListener("cancel", event => {
     event.preventDefault();

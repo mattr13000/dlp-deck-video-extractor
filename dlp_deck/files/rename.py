@@ -7,9 +7,16 @@ from dlp_deck.core.errors import AppError
 from dlp_deck.core.state import STATE
 from dlp_deck.files.access import is_servable
 from dlp_deck.files.naming import sanitize_name, strip_ext
+from dlp_deck.playlists import follow_rename, path_key
 
 
-def rename_file(src: Path, name: str) -> Path:
+def rename_file(src: Path, name: str, *, warnings: list[str] | None = None) -> Path:
+    """Rename the file and serialize the corresponding history and playlist changes."""
+    with STATE.lock:
+        return _rename_file(src, name, warnings)
+
+
+def _rename_file(src: Path, name: str, warnings: list[str] | None) -> Path:
     """Keeps the extension. Raises AppError when the file is not allowed or the name is taken."""
     if not is_servable(src):
         raise AppError("file_not_found", 404)
@@ -17,7 +24,7 @@ def rename_file(src: Path, name: str) -> Path:
     if not new:
         raise AppError("invalid_name")
     dst = src.with_name(new + src.suffix)
-    if dst == src:
+    if str(dst) == str(src):
         return src
     if dst.exists() and dst.resolve() != src.resolve():   # same resolved path = case-only change
         raise AppError("name_taken", 409)
@@ -25,11 +32,13 @@ def rename_file(src: Path, name: str) -> Path:
         src.rename(dst)
     except OSError as exc:
         raise AppError("rename_failed", 409, err=exc.strerror)
-    with STATE.lock:
-        old = str(src)
-        for h in STATE.history:
-            h["files"] = [str(dst) if f == old else f for f in h.get("files", [])]
-        for j in STATE.jobs.values():
-            j["files"] = [str(dst) if f == old else f for f in j.get("files", [])]
-        STATE.save_history()
+    old = path_key(src)
+    for entry in [*STATE.history, *STATE.jobs.values()]:
+        entry["files"] = [str(dst) if path_key(f) == old else f for f in entry.get("files", [])]
+    STATE.save_history()
+    try:
+        follow_rename(str(src), str(dst))
+    except AppError as exc:
+        if warnings is not None:
+            warnings.append(exc.key)
     return dst
