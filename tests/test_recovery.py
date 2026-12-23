@@ -167,6 +167,17 @@ class LadderTest(unittest.TestCase):
             self.run_rec("https://x.org/a", attempt)
         self.assertEqual(ctx.exception.cls, "login")
 
+    def test_instagram_audience_restriction_retries_with_cookies(self):
+        def attempt(extra):
+            if "cookiesfrombrowser" not in extra:
+                raise DownloadError("[Instagram] DbG6uU3umTi: This content isn't available to everyone: "
+                                    "It can't be seen by certain audiences.")
+            return "ok"
+
+        result, strat, attempts = self.run_rec("https://www.instagram.com/reel/DbG6uU3umTi/", attempt)
+        self.assertEqual((result, strat.labels(), [a["cls"] for a in attempts]),
+                         ("ok", ["cookies:firefox"], ["login"]))
+
     def test_extractor_error_updates_first(self):
         def attempt(extra):
             if not self.updates:

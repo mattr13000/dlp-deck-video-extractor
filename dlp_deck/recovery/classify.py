@@ -8,6 +8,7 @@ GEO_RE = re.compile(r"not available (in|from) your (country|location|region)|geo
 LOGIN_RE = re.compile(r"sign in|log ?in|login required|logged.?in|account|authenticat|cookies|"
                       r"age.?restrict|confirm your age|age verification|inappropriate|members.?only|"
                       r"subscriber|premium|private video|this video is private", re.I)
+INSTAGRAM_AUDIENCE_RE = re.compile(r"\[Instagram\][^\r\n]*can't be seen by certain audiences", re.I)
 UNAVAILABLE_RE = re.compile(r"video unavailable|unavailable video|has been removed|been deleted|"
                             r"does not exist|no longer available|not available anymore|copyright|"
                             r"terminated|premieres? in|live event will begin|is not currently available|"
@@ -77,7 +78,7 @@ def classify(exc: BaseException) -> tuple[str, int | None]:
         return "unavailable", status
     if status == 429 or RATE_RE.search(text):
         return "rate_limited", status
-    if LOGIN_RE.search(text) and status in (None, 401, 403):
+    if status in (None, 401, 403) and (LOGIN_RE.search(text) or INSTAGRAM_AUDIENCE_RE.search(text)):
         return "login", status
     if UNAVAILABLE_RE.search(text):
         return "unavailable", status
