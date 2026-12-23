@@ -26,7 +26,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-KIT = "3"
+KIT = "4"
 RESTART_CODE = 3              # exit code asking the launcher (start.bat / start.sh) to start again
 SUPERVISED = os.environ.get("LOCALSERVER_SUPERVISED") == "1"
 IDLE_EXIT = 1.0               # seconds without any page or request before stopping
@@ -324,9 +324,11 @@ class LocalServer:
                     return None
                 if remote == self.commit:
                     return False
-                anc = subprocess.run([*git, "merge-base", "--is-ancestor", remote, self.commit],
-                                     capture_output=True, timeout=10, creationflags=NO_WINDOW)
-                return anc.returncode != 0   # remote commit already in our history = we are ahead, not behind
+                missing = subprocess.run(
+                    [*git, "rev-list", "--no-merges", "--max-count=1", remote, f"^{self.commit}"],
+                    capture_output=True, timeout=10, creationflags=NO_WINDOW)
+                # A filtered release adds a merge commit around work already present on dev.
+                return missing.returncode != 0 or bool(missing.stdout.strip())
             except (OSError, subprocess.SubprocessError):
                 return None
         if not self.repo:

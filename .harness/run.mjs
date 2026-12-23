@@ -12,7 +12,7 @@ import { git, isInsideGit } from './lib/git.mjs';
 import { branchCheck, commitCheck, hooks } from './lib/git-rules.mjs';
 import { formatOrchestration, saveOrchestration } from './lib/orchestration.mjs';
 import { loadConfig } from './lib/project.mjs';
-import { formatProposal, releaseProposal } from './lib/release.mjs';
+import { applyRelease, formatProposal, releaseProposal } from './lib/release.mjs';
 import {
   createTicket, exportTickets, formatParallelPlan, handoffSummary, listTickets, parallelPlan,
   releaseTicket, setTicketStatus, showTicket, startTicket, STATUSES, ticketScope,
@@ -53,7 +53,7 @@ Checks and Git:
   commit-check MESSAGE_FILE       Check a feat or fix message against the staged devlog
   hooks [--enable | --disable]    Show, enable or disable the harness Git hooks
   branch-check                    Refuse a commit on a protected branch (used by the pre-commit hook)
-  release [--version X.Y.Z]       Propose the next version from dev, read-only (web-release steps 1 and 2)
+  release [--version X.Y.Z] [--apply]  Propose a release or apply a configured filtered release locally
 
 Project:
   devices TARGET                  Record ${DEVICE_TARGETS.join(', ')}
@@ -222,9 +222,10 @@ function main(argv) {
     expectPositionals(parse(rest).positionals, 0, 'no arguments');
     branchCheck(loadConfig());
   } else if (action === 'release') {
-    const { values, positionals } = parse(rest, { version: { type: 'string' } });
-    expectPositionals(positionals, 0, 'only --version');
-    console.log(formatProposal(releaseProposal(loadConfig(), values)));
+    const { values, positionals } = parse(rest, { version: { type: 'string' }, apply: { type: 'boolean' } });
+    expectPositionals(positionals, 0, 'only --version and --apply');
+    const config = loadConfig();
+    console.log(values.apply ? applyRelease(config, values) : formatProposal(releaseProposal(config, values)));
   } else if (action === 'hooks') {
     const { values, positionals } = parse(rest, {
       enable: { type: 'boolean', default: false }, disable: { type: 'boolean', default: false },

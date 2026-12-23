@@ -38,6 +38,10 @@ Read `.harness/project.json` for stack, checks and any configured guide. Use `.h
 - Never commit directly on `main`, except the initial commit of an approved new repository. Only delegated workers may commit their scoped work without a separate request, on their own temporary branches. Get approval for all other commits, integration, tagging, push, publication, deployment and external ticket edits. Enable the harness Git hooks only with user approval, and never skip them with `--no-verify` unless the user asks. Before Git work read `.harness/conventions/delivery.md`.
 - Never weaken checks to pass. Use isolated fixtures and redact evidence. Match verification to impact. Only explore a browser interactively when the user asks.
 
+## Release
+
+With `release.exclude` configured, use `node .harness/run.mjs release --version X.Y.Z --apply` on `dev` to create the filtered `main` commit and annotated tag locally. Never merge `dev` into `main` or `main` into `dev` by hand. Fast-forwarding `dev` to the released `main` deletes the excluded paths before any Git hook can intervene. Start work branches from `dev`, never from a filtered `main`: merging one into `dev` deletes the same paths. For work already made on `main`, follow "Reconcile work made on main" in web-release. Projects without exclusions keep the fast-forward release workflow.
+
 ## Report and resume
 
 Keep routine bookkeeping quiet. Report changed behavior, what passed, failed, was skipped or remains unverified, and risks. Distinguish technical readiness from user acceptance. Record open product choices under the ticket's `## Open decisions` and ask about those that block the work. In the final report, list the product choices you made without the user and the option you took, so the user can confirm or change them, and add them to the ticket's `## Open decisions`.
