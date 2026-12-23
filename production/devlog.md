@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-23 (Load every Library thumbnail that comes into view)
+- What: Request the thumbnail of cards that touched the screen edge first, try again after a temporary failure, and let more connections wait at the server.
+- Why: Some Library cards stayed without their thumbnail, although the server had it.
+- Next: None.
+
 ## APP-22 (Library card menu with delete)
 - What: Replace the buttons of Library cards with one options menu, and add Delete, which moves the file to the recycle bin after a confirmation.
 - Why: The user found the buttons too heavy and wanted to delete files from the app.

@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from localserver import LocalServer
+from dlp_deck.main import Server
 from dlp_deck.web import handler
 
 
@@ -47,6 +48,11 @@ class WebApiTests(unittest.TestCase):
                 worker.join(3)
                 self.assertFalse(worker.is_alive(), "The request thread is still blocked")
                 errors.assert_not_called()
+
+    def test_accepts_a_burst_of_connections(self):
+        with Server(("127.0.0.1", 0), KeepAliveHandler) as server:   # listening, but not accepting yet
+            for _ in range(40):
+                self.addCleanup(socket.create_connection(server.server_address, timeout=2).close)
 
     def request(self, method, path, body=None, headers=None):
         def client(port):

@@ -16,6 +16,7 @@ let loadingPreview = false;
 let ordered = [];
 let durationCursor = 0;
 let previewTimer;
+const PREVIEW_RETRY_MS = 1500;
 let announceTimer;
 let deferOrder = false;
 let status = "library_loading";
@@ -50,11 +51,11 @@ function schedulePreview() {
 }
 
 function nextPreview() {
+  // The observer alone decides what is on screen: it reports a card touching the edge once, and stays
+  // silent when that card then scrolls into view.
   for (const entry of visible) {
     visible.delete(entry);
-    if (entry.card.hidden || entry.attempted || !entry.card.isConnected) continue;
-    const bounds = entry.image.getBoundingClientRect();
-    if (bounds.bottom > 0 && bounds.top < window.innerHeight) return entry;
+    if (!entry.card.hidden && !entry.attempted && entry.card.isConnected) return entry;
   }
   const sort = $("#library-sort").value;
   if (sort !== "shortest" && sort !== "longest") return;
@@ -72,12 +73,10 @@ async function loadPreview() {
   entry.attempted = true;
   observer.unobserve(entry.card);
   loadingPreview = true;
+  let temporaryFailure = false;
   try {
     const response = await fetch("/api/library/thumbnail?path=" + encodeURIComponent(entry.item.path));
-    if (response.status === 503 && !entry.retried) {
-      entry.retried = true;
-      setTimeout(() => retryPreview(entry), 1500);
-    }
+    temporaryFailure = response.status === 503;
     if (response.ok && image.isConnected) {
       const url = URL.createObjectURL(await response.blob());
       image.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
@@ -90,8 +89,10 @@ async function loadPreview() {
       }
     }
   } catch {
-    // A failed preview stays unavailable for this version of the file.
+    temporaryFailure = true;   // server restarting or unreachable
   } finally {
+    // Any other failure is final for this version of the file.
+    if (temporaryFailure) setTimeout(() => retryPreview(entry), PREVIEW_RETRY_MS);
     loadingPreview = false;
     schedulePreview();
   }
