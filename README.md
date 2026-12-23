@@ -76,7 +76,7 @@ The Repeat button cycles through Off, All and One. Repeat All wraps Previous and
 
 Use Set A and Set B to mark a passage at the current playback positions. B must come after A. Placing A at or after B clears B. An active passage takes priority over Repeat and returns to A at B or at the end of the file. Clear passage removes both points. Changing or closing the file also clears the points. The repeat mode is remembered.
 
-Open **Playlists** in the Library to create, rename, delete, or play a collection. Use **Add to playlist** on a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files. A **Whole playlist** download creates a Library playlist with the files that finished, in source order. Downloading the same playlist again appends new files and keeps your name and order.
+Open **Playlists** in the Library to create, rename, delete, or play a collection. Use **Add to playlist** on a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files. A **Whole playlist** download creates a Library playlist with the files that finished, in source order. Downloading the same playlist again appends new items and keeps your name, order and removals.
 
 Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards, and for the other results when sorting by duration. They are kept in `data/library/`; previews unused for a week are deleted.
 

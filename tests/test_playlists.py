@@ -135,6 +135,39 @@ class PlaylistTests(unittest.TestCase):
             with self.assertRaises(self.error):
                 self.mutate(body)
 
+    def test_repeat_download_recognizes_items_whose_file_name_changed(self):
+        def source(**names):
+            info = self.source()
+            info["entries"] = [{"id": key, "requested_downloads": [{"filepath": self.media(name)}]}
+                               for key, name in names.items()]
+            return info
+
+        def names():
+            return [Path(entry["path"]).name for entry in self.list_playlists()[0]["items"]]
+
+        # File names start with the position in the source, which moves when items are inserted.
+        self.download(source(a="1 - a.mp4", b="2 - b.mp4", c="3 - c.mp4"))
+        self.post_rename(dict(path=str(self.output / "1 - a.mp4"), name="Mine"))
+        self.download(source(new="1 - new.mp4", a="2 - a.mp4", b="3 - b.mp4", c="4 - c.mp4"))
+        self.assertEqual(names(), ["Mine.mp4", "2 - b.mp4", "3 - c.mp4", "1 - new.mp4"])
+        # A missing entry is repaired in place; one the user removed is not new and stays out.
+        (self.output / "2 - b.mp4").unlink()
+        self.mutate(dict(action="remove", id=self.list_playlists()[0]["id"], path=str(self.output / "3 - c.mp4")))
+        self.download(source(new="1 - new.mp4", a="2 - a.mp4", b="3 - b.mp4", c="4 - c.mp4"))
+        self.assertEqual(names(), ["Mine.mp4", "3 - b.mp4", "1 - new.mp4"])
+
+    def test_sources_sharing_an_extractor_id_stay_apart(self):
+        # Generic ids are the end of the address; every tab of a channel has the channel's id.
+        cases = (dict(extractor_key="Generic", id="videos"),
+                 dict(extractor_key="YoutubeTab", id="UC1", channel_id="UC1"))
+        for number, fields in enumerate(cases):
+            for site in ("one", "two"):
+                url = f"https://{site}.test/{number}/videos"
+                info = {**self.source(self.media(f"{site}{number}.mp4")), **fields, "webpage_url": url}
+                self.download(info, url=url)
+                self.download(info, url=url)
+        self.assertEqual([len(p["items"]) for p in self.list_playlists()], [1, 1, 1, 1])
+
     def test_cancelled_and_failed_download_can_resume(self):
         from dlp_deck.downloads import actions
 

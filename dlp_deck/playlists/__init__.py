@@ -47,6 +47,8 @@ def _valid(playlist):
             and _text(playlist.get("name"), MAX_NAME) and playlist["name"] == playlist["name"].strip()
             and all(_text(playlist.get(key), 64) for key in ("created", "updated"))
             and ("source" not in playlist or _valid_source(playlist["source"]))
+            and isinstance(playlist.get("imported", {}), dict)
+            and all(_path(path) for path in playlist.get("imported", {}).values())
             and isinstance(playlist.get("paths"), list)
             and all(_path(path) for path in playlist["paths"])
             and len({path_key(path) for path in playlist["paths"]}) == len(playlist["paths"]))
@@ -181,31 +183,65 @@ def _import_name(title, playlists):
     return candidate
 
 
+def _source(info, url):
+    """Identify a source even when its address varies, unless the extractor's id is not unique."""
+    extractor, source_id = info.get("extractor_key") or info.get("extractor"), info.get("id")
+    # Generic ids are the end of the address; every tab of a channel has the channel's id.
+    shared = extractor == "Generic" or source_id == info.get("channel_id")
+    for source in ([] if shared else [[extractor, source_id]]) + [[info.get("webpage_url")]]:
+        if _valid_source(source):
+            return source
+    return [url]
+
+
+def _item_ids(info):
+    """Map each downloaded file to the id of its item at the source."""
+    ids = {}
+    for entry in info.get("entries") or []:
+        if not entry:
+            continue
+        ids.update(_item_ids(entry))
+        if isinstance(entry.get("id"), str):
+            ids.update({path_key(download["filepath"]): entry["id"]
+                        for download in entry.get("requested_downloads") or [] if download.get("filepath")})
+    return ids
+
+
+def _merge(playlist, files, ids):
+    """Add new items at the end. File names hold the source position, so known items go by id."""
+    paths, imported = playlist["paths"], playlist.setdefault("imported", {})
+    for path in files:
+        keys = [path_key(item) for item in paths]
+        item = ids.get(path_key(path))
+        known = imported.get(item)
+        if path_key(path) not in keys:
+            if known is None:
+                paths.append(path)
+            elif path_key(known) in keys and not _servable(known):
+                paths[keys.index(path_key(known))] = path   # the file was lost: repair the entry in place
+            else:
+                continue   # already there under another name, or removed by the user
+        if item is not None:
+            imported[item] = path
+
+
 def import_download(info, url, files):
     """Append completed media in extractor order, after the job enters history."""
-    extractor = info.get("extractor_key") or info.get("extractor")
-    source = [extractor, info.get("id")]
-    if not _valid_source(source):
-        source = [info.get("webpage_url")]
-    if not _valid_source(source):
-        source = [url]
+    source = _source(info, url)
     with STATE.lock:
-        paths = {}
-        for path in files:
-            if _path(path) and _servable(path):
-                paths.setdefault(path_key(path), path)
-        if not paths:
+        files = [path for path in files if _path(path) and _servable(path)]
+        if not files:
             return
         playlists = _read()
         playlist = next((p for p in playlists if p.get("source") == source), None)
         if playlist is None:
             name = _import_name(info.get("title") or "", playlists)
-            playlist = {"id": uuid4().hex, "name": name, "created": _now(), "paths": [], "source": source}
+            playlist = {"id": uuid4().hex, "name": name, "created": _now(), "paths": [],
+                        "source": source, "imported": {}}
             playlists.append(playlist)
-        existing = {path_key(path) for path in playlist["paths"]}
-        added = [path for key, path in paths.items() if key not in existing]
-        if added:
-            playlist["paths"].extend(added)
+        before = list(playlist["paths"])
+        _merge(playlist, files, _item_ids(info))
+        if playlist["paths"] != before:
             playlist["updated"] = _now()
             _save(playlists)
 
@@ -217,6 +253,10 @@ def follow_rename(old, new):
     changed = False
     for playlist in playlists:
         paths = playlist["paths"]
+        for item, path in playlist.get("imported", {}).items():
+            if path_key(path) == old_key:
+                playlist["imported"][item] = new
+                changed = True
         if not any(path_key(path) == old_key for path in paths):
             continue
         seen = set()
