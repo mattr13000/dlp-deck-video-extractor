@@ -73,6 +73,21 @@ node .harness/run.mjs release --version X.Y.Z --apply
 
 The command updates local `main` and creates the annotated tag in one Git transaction. It keeps `dev` and the working tree in place. Never merge `dev` into `main` or `main` into `dev` by hand on a filtered-release project. A fast-forward from `dev` to the released `main` deletes the excluded paths, and no Git hook runs before it.
 
+### Reconcile work made on main
+
+Work branches start from `dev`. A branch started from a filtered `main` lacks the excluded paths, and merging it into `dev` deletes them without a conflict. Cherry-pick its commits onto a branch from `dev` instead.
+
+If a commit landed directly on `main`, for example from a web edit or a pull request, the release refuses. With user approval, bring the change to `dev`, check it, then record that `main` is covered:
+
+```sh
+git cherry-pick <commit>          # for each non-merge commit made on main
+git merge -s ours main -m "chore: reconcile main"
+```
+
+`-s ours` keeps the `dev` files exactly as they are. It is the only allowed merge of `main` into `dev`. Never use it before the change is on `dev`, or the change is lost at the next release.
+
+The harness hooks are excluded from `main`, so they do not protect a checkout of it. Stay on `dev`.
+
 For projects without exclusions, use the existing fast-forward workflow:
 
 ```sh

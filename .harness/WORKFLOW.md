@@ -40,7 +40,7 @@ Read `.harness/project.json` for stack, checks and any configured guide. Use `.h
 
 ## Release
 
-With `release.exclude` configured, use `node .harness/run.mjs release --version X.Y.Z --apply` on `dev` to create the filtered `main` commit and annotated tag locally. Never merge `dev` into `main` or `main` into `dev` by hand. Fast-forwarding `dev` to the released `main` deletes the excluded paths before any Git hook can intervene. Projects without exclusions keep the fast-forward release workflow.
+With `release.exclude` configured, use `node .harness/run.mjs release --version X.Y.Z --apply` on `dev` to create the filtered `main` commit and annotated tag locally. Never merge `dev` into `main` or `main` into `dev` by hand. Fast-forwarding `dev` to the released `main` deletes the excluded paths before any Git hook can intervene. Start work branches from `dev`, never from a filtered `main`: merging one into `dev` deletes the same paths. For work already made on `main`, follow "Reconcile work made on main" in web-release. Projects without exclusions keep the fast-forward release workflow.
 
 ## Report and resume
 

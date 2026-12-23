@@ -42,10 +42,17 @@ function tagsOn(branch) {
     .filter((tag) => parseVersion(tag.slice(1)));
 }
 
-function lastRelease(filtered) {
-  const branch = filtered && refExists(MAIN_REF) ? MAIN_REF : DEV_REF;
+// A filtered release holds none of the excluded paths. Tags made before exclusions still hold them.
+function isFilteredRelease(tag, paths) {
+  return paths.length > 0 && refExists(`${tag}^2`) &&
+    paths.every((entry) => !refExists(`${tag}:${entry.replace(/\/$/, '')}`));
+}
+
+// The newest release tag, and the dev commit it was built from.
+function lastRelease(paths) {
+  const branch = paths.length && refExists(MAIN_REF) ? MAIN_REF : DEV_REF;
   const tag = tagsOn(branch)[0] ?? null;
-  if (!tag || !filtered || isAncestor(tag, DEV_REF)) {
+  if (!tag || (isAncestor(tag, DEV_REF) && !isFilteredRelease(tag, paths))) {
     return { tag, base: tag };
   }
   const base = gitValue(['rev-parse', '--verify', '--quiet', `${tag}^2`]);
@@ -65,19 +72,26 @@ function exclusions(config) {
   return paths;
 }
 
+const RECONCILE = 'Follow "Reconcile work made on main" in the web-release skill.';
+
+// True when the release merge only removed files from its dev parent, so main holds no work of its own.
+function onlyRemovesFiles(source, release) {
+  return git(['diff', '--name-only', '--diff-filter=d', source, release]).trim() === '';
+}
+
 function filteredStops(paths, main, dev) {
   const stops = [];
   if (!main) {
-    stops.push('A filtered release needs an existing local main branch.');
+    stops.push('A filtered release needs an existing local main branch. Run "git branch main origin/main".');
   }
   if (main && git(['rev-list', '--no-merges', main, `^${dev}`]).trim()) {
-    stops.push('main contains non-merge commits missing from dev. Reconcile them before releasing.');
+    stops.push('main contains non-merge commits missing from dev. ' + RECONCILE);
   } else if (main && !isAncestor(main, dev)) {
     const source = gitValue(['rev-parse', '--verify', '--quiet', `${main}^2`]);
     const releaseTag = git(['tag', '--points-at', main, '--list', 'v*'])
       .split(/\r?\n/).some((tag) => parseVersion(tag.slice(1)));
-    if (!releaseTag || !source || !isAncestor(source, dev)) {
-      stops.push('main has merge work missing from dev and is not at a tagged filtered release.');
+    if (!releaseTag || !source || !isAncestor(source, dev) || !onlyRemovesFiles(source, main)) {
+      stops.push(`main has merge work missing from dev and is not at a tagged filtered release. ${RECONCILE}`);
     }
   }
   const upstreams = new Set([
@@ -86,7 +100,7 @@ function filteredStops(paths, main, dev) {
   ]);
   for (const upstream of upstreams) {
     if (upstream && (!main || !isAncestor(upstream, main))) {
-      stops.push(`main is behind or has diverged from ${upstream}. Update the local release history first.`);
+      stops.push(`main is behind or has diverged from ${upstream}. If it is only behind, stay on dev and run "git fetch origin main:main".`);
     }
   }
   if (git(['worktree', 'list', '--porcelain', '-z']).split('\0').includes(`branch ${MAIN_REF}`)) {
@@ -102,11 +116,12 @@ function filteredStops(paths, main, dev) {
   return stops;
 }
 
-// Non-merge commits since the tag, oldest first, as { hash, subject, type, breaking, tasks }.
-function commitsSince(tag) {
-  const range = tag ? `${tag}..${INTEGRATION_BRANCH}` : INTEGRATION_BRANCH;
+// Non-merge commits since the base, oldest first, as { hash, subject, type, breaking, tasks }.
+// With `released`, commits already on that branch are left out too.
+function commitsSince(base, released) {
+  const range = [INTEGRATION_BRANCH, ...(base ? [`^${base}`] : []), ...(released ? [`^${released}`] : [])];
   const format = ['%h', '%s', '%b'].join('%x1f') + '%x1e';
-  return git(['log', '--no-merges', '--reverse', `--format=${format}`, range])
+  return git(['log', '--no-merges', '--reverse', `--format=${format}`, ...range])
     .split(RECORD_SEPARATOR)
     .map((record) => record.replace(/^\s+/, ''))
     .filter(Boolean)
@@ -204,13 +219,13 @@ export function releaseProposal(config, { version: requested } = {}) {
   const stops = startChecks(paths, main, dev);
   let previous;
   try {
-    previous = lastRelease(paths.length > 0);
+    previous = lastRelease(paths);
   } catch (error) {
     stops.push(error.message);
     throw new Error(['Release stopped:', ...stops.map((stop) => `- ${stop}`)].join('\n'));
   }
   const { tag, base } = previous;
-  const commits = commitsSince(base);
+  const commits = commitsSince(base, paths.length && tag ? main : null);
   if (!commits.length) {
     stops.push(`Nothing new since ${tag}.`);
   }
@@ -251,7 +266,7 @@ export function applyRelease(config, { version } = {}) {
   if (!paths.length || !version) {
     throw new Error('The --apply option requires release.exclude and an explicit --version X.Y.Z.');
   }
-  const { main, dev } = releaseProposal(config, { version });
+  const { main, dev, warnings } = releaseProposal(config, { version });
   if (main === dev) {
     throw new Error('Commit the release preparation on dev before applying the filtered release.');
   }
@@ -281,7 +296,7 @@ export function applyRelease(config, { version } = {}) {
       `create refs/tags/${tag} ${annotated}`,
       '',
     ].join('\n'));
-    return `Released ${tag} locally on main at ${commit}.`;
+    return [`Released ${tag} locally on main at ${commit}.`, ...warnings.map((warning) => `Warning: ${warning}`)].join('\n');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

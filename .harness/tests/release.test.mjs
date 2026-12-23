@@ -147,6 +147,46 @@ test('filtered release refuses unsafe states without changing refs or work', (t)
   refuses(repo, /Excluded path AGENTS.md is missing from dev/);
 });
 
+test('work made on main is reconciled without repeating released entries', (t) => {
+  const { root, git, write, commit, release } = fixture(t);
+  write('production/devlog.md', '# Log\n\n## APP-1 (Old)\n- What: old\n');
+  commit('docs: old entry');
+  succeeds(release('--version', '0.1.0', '--apply'));
+  git('switch', '-q', 'main');
+  write('hotfix.txt');
+  commit('fix: hotfix on main');
+  git('switch', '-q', 'dev');
+  assert.match(release().stderr, /Reconcile work made on main/);
+
+  git('cherry-pick', 'main');
+  git('merge', '-q', '-s', 'ours', 'main', '-m', 'chore: reconcile main');
+  assert.ok(fs.existsSync(path.join(root, '.harness/project.json')));
+  write('production/devlog.md', '# Log\n\n## APP-2 (New)\n- What: new\n\n## APP-1 (Old)\n- What: old\n');
+  commit('docs: new entry');
+  const proposal = succeeds(release());
+  assert.match(proposal, /Last release: v0\.1\.0/);
+  assert.match(proposal, /Commits since v0\.1\.0: 2/);
+  assert.match(proposal, /## APP-2/);
+  assert.doesNotMatch(proposal, /## APP-1|# Log/);
+  assert.match(succeeds(release('--version', '0.1.1', '--apply')), /Warning: production\/release\.md is not filled in/);
+  assert.equal(git('show', 'main:hotfix.txt'), 'fixture');
+  assert.doesNotMatch(git('ls-tree', '--name-only', 'main'), /harness|production/);
+});
+
+test('a version tag does not hide work added by a manual merge on main', (t) => {
+  const repo = fixture(t);
+  const { git, write, commit } = repo;
+  git('switch', '-q', 'main');
+  git('merge', '--no-ff', '--no-commit', 'dev');
+  write('merge-only', 'work recorded by the merge');
+  commit('chore: manual merge');
+  git('tag', '-am', 'manual', 'v0.1.0');
+  git('switch', '-q', 'dev');
+  write('app.txt', 'third');
+  commit('fix: next app');
+  refuses(repo, /merge work missing from dev/);
+});
+
 test('without exclusions the original proposal and manual fast-forward flow work', (t) => {
   const repo = fixture(t, { ...config, release: undefined });
   const { git, release, snapshot } = repo;
