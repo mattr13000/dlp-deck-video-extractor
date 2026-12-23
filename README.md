@@ -70,7 +70,7 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 
 The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Click a card to play the file in the browser; Rename, Save and Show work as in the queue. What can be played depends on the browser's codecs.
 
-Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards only and kept in `data/library/`; previews unused for a week are deleted.
+Previews use the embedded cover, or else a frame near the start, and need ffmpeg. Previews for visible cards and offscreen matches when sorting by duration are kept in `data/library/` and deleted after a week without use.
 
 ## Automatic recovery
 

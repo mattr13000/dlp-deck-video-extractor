@@ -1,6 +1,17 @@
-// Download preferences (mode, quality, formats, cover), remembered in localStorage.
+// Download and Library preferences remembered in localStorage.
 import { $, $$ } from "../core/dom.js";
 import { app } from "../core/state.js";
+
+import { LIBRARY_FILTERS, LIBRARY_SORTS } from "./library-filter.js";
+
+export function libraryPrefs(stored) {
+  const sort = stored?.library_sort;
+  const filter = stored?.library_filter;
+  return {
+    sort: LIBRARY_SORTS.includes(sort) ? sort : "newest",
+    filter: LIBRARY_FILTERS.includes(filter) ? filter : "all",
+  };
+}
 
 const PREFS_KEY = "dlp-deck.prefs";
 const FIELDS = ["quality", "container", "audio_format", "audio_quality"];
@@ -8,6 +19,8 @@ const FIELDS = ["quality", "container", "audio_format", "audio_quality"];
 export function savePrefs() {
   const prefs = { mode: app.mode };
   for (const id of FIELDS) prefs[id] = $("#" + id).value;
+  prefs.library_sort = $("#library-sort").value;
+  prefs.library_filter = $("#library-filter").value;
   prefs.embed_thumbnail = $("#embed_thumbnail").checked;
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
 }
@@ -15,6 +28,10 @@ export function savePrefs() {
 export function loadPrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch {}
+  p ??= {};
+  const library = libraryPrefs(p);
+  $("#library-sort").value = library.sort;
+  $("#library-filter").value = library.filter;
   for (const id of FIELDS) if (p[id]) $("#" + id).value = p[id];
   if (typeof p.embed_thumbnail === "boolean") $("#embed_thumbnail").checked = p.embed_thumbnail;
   setMode(p.mode || "video");
