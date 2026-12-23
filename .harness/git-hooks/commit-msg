@@ -1,0 +1,4 @@
+#!/bin/sh
+# Mattr Web Harness: a feat or fix commit needs a Task line and a matching staged devlog entry.
+# Enabled only by `node .harness/run.mjs hooks --enable`. The logic lives in run.mjs.
+exec node .harness/run.mjs commit-check "$1"

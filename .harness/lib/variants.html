@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variants</title>
+<style>
+:root {
+  --background: #f6f6f3; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a; --border: #d8d8d2;
+  --accent: #2f5fd0; --accent-text: #ffffff; --favorite: #b7791f; --focus: #2f5fd0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161615; --surface: #20201f; --text: #ececea; --muted: #a8a8a2; --border: #3a3a37;
+    --accent: #7ea2ff; --accent-text: #10131a; --favorite: #f0b44c; --focus: #7ea2ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+h1 { font-size: 1.2rem; margin: 0 auto 0 0; }
+.group { display: flex; gap: 4px; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+main { padding: 16px; }
+#variants { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr)); }
+body[data-view="single"] #variants { grid-template-columns: 1fr; }
+body[data-view="single"] .card:not(.current) { display: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.card.favorite { border-color: var(--favorite); box-shadow: 0 0 0 2px var(--favorite); }
+.card-head { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.card-title { margin: 0; font-size: 1rem; }
+.direction { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.card-head > div { flex: 1; }
+.frame { overflow: auto; background: var(--background); }
+iframe { display: block; border: 0; width: var(--frame-width); min-height: 200px; margin: 0 auto; background: #ffffff; }
+.choice { max-width: 760px; margin: 24px auto 0; }
+textarea { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+#output { font-family: ui-monospace, monospace; font-size: 0.9rem; }
+.status, .hint { color: var(--muted); min-height: 1.5em; }
+</style>
+</head>
+<body data-name="__NAME__" data-view="grid">
+<!--
+  Disposable variants. Write one <template class="variant"> per variant below, with a short data-title and the
+  direction it explores in data-direction. Each template is a whole small page body: markup plus its own <style>.
+  Put what every variant shares (tokens, fonts, sample data styles) in <template id="shared">.
+  Use sample data only: no live services, credentials or production files.
+-->
+<template id="shared">
+<style>
+body { margin: 0; padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
+</style>
+</template>
+
+__VARIANTS__
+
+<header>
+  <h1 id="title">Variants</h1>
+  <div class="group" role="group" aria-label="View">
+    <button type="button" data-view="grid" data-text="grid" aria-pressed="true">Grid</button>
+    <button type="button" data-view="single" data-text="single" aria-pressed="false">One by one</button>
+  </div>
+  <div class="group" role="group" aria-label="Width">
+    <button type="button" data-width="390" data-text="mobile" aria-pressed="false">Mobile</button>
+    <button type="button" data-width="768" data-text="tablet" aria-pressed="false">Tablet</button>
+    <button type="button" data-width="1280" data-text="desktop" aria-pressed="false">Desktop</button>
+    <button type="button" data-width="fit" data-text="fit" aria-pressed="true">Fit</button>
+  </div>
+</header>
+<main>
+  <div id="variants"></div>
+  <section class="choice" aria-labelledby="choice-title">
+    <h2 id="choice-title" data-text="choice">Your choice</h2>
+    <p class="hint" data-text="hint"></p>
+    <p class="status" id="status" role="status"></p>
+    <label for="comment" data-text="comment">Comment (optional)</label>
+    <textarea id="comment" rows="2"></textarea>
+    <p><button type="button" id="copy" data-text="copy">Copy my choice</button></p>
+    <textarea id="output" rows="3" readonly aria-label="Choice to paste in the chat"></textarea>
+  </section>
+</main>
+<script>
+const name = document.body.dataset.name;
+// Interface text in the browser's language. Variant titles and directions come in the user's language from the agent.
+const TEXT = {
+  en: {
+    grid: 'Grid', single: 'One by one', mobile: 'Mobile', tablet: 'Tablet', desktop: 'Desktop', fit: 'Fit',
+    choice: 'Your choice', comment: 'Comment (optional)', copy: 'Copy my choice', favorite: 'Favorite',
+    hint: 'One by one: left and right arrows move between variants, F marks a favorite.',
+    variant: (number) => `Variant ${number}`, count: (count) => `${count} variants`,
+    favorites: (list) => `Favorites: ${list}. Copy your choice and paste it in the chat.`,
+    none: 'Mark one or more favorites, then copy your choice.', copied: 'Copied. Paste it in the chat.',
+  },
+  fr: {
+    grid: 'Grille', single: 'Une par une', mobile: 'Mobile', tablet: 'Tablette', desktop: 'Bureau', fit: 'Ajusté',
+    choice: 'Ton choix', comment: 'Commentaire (facultatif)', copy: 'Copier mon choix', favorite: 'Favori',
+    hint: 'Une par une : les flèches gauche et droite changent de variante, F marque un favori.',
+    variant: (number) => `Variante ${number}`, count: (count) => `${count} variantes`,
+    favorites: (list) => `Favoris : ${list}. Copie ton choix et colle-le dans le chat.`,
+    none: 'Marque un ou plusieurs favoris, puis copie ton choix.', copied: 'Copié. Colle-le dans le chat.',
+  },
+};
+const text = TEXT[(globalThis.navigator?.language ?? 'en').slice(0, 2)] ?? TEXT.en;
+const storageKey = `harness-variants:${name}`;
+const shared = document.getElementById('shared')?.innerHTML ?? '';
+const variants = Array.from(document.querySelectorAll('template.variant'));
+const state = { favorites: [], comment: '', view: 'grid', width: 'fit', current: 0 };
+
+try {
+  Object.assign(state, JSON.parse(localStorage.getItem(storageKey) ?? '{}'));
+} catch {
+  // Storage can be blocked in private windows. The page still works for this visit.
+}
+state.favorites = state.favorites.filter((number) => number >= 1 && number <= variants.length);
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Same as above.
+  }
+}
+
+function element(tag, properties = {}, children = []) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+// Each variant renders in its own frame, so its styles stay isolated and media queries follow the chosen width.
+function card(template, index) {
+  const number = index + 1;
+  const frame = element('iframe', { title: text.variant(number), loading: 'lazy' });
+  frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${shared}</head><body>${template.innerHTML}</body></html>`;
+  frame.addEventListener('load', () => {
+    try {
+      frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`;
+    } catch {
+      frame.style.height = '320px';
+    }
+  });
+  const star = element('button', { type: 'button', textContent: `☆ ${text.favorite}` });
+  star.setAttribute('aria-pressed', 'false');
+  star.addEventListener('click', () => toggleFavorite(number));
+  const head = element('div', { className: 'card-head' }, [
+    element('div', {}, [
+      element('h2', { className: 'card-title', textContent: `${number}. ${template.dataset.title || text.variant(number)}` }),
+      element('p', { className: 'direction', textContent: template.dataset.direction || '' }),
+    ]),
+    star,
+  ]);
+  const node = element('article', { className: 'card' }, [head, element('div', { className: 'frame' }, [frame])]);
+  node.dataset.number = String(number);
+  node.star = star;
+  return node;
+}
+
+const cards = variants.map(card);
+
+function toggleFavorite(number) {
+  state.favorites = state.favorites.includes(number)
+    ? state.favorites.filter((favorite) => favorite !== number)
+    : [...state.favorites, number].sort((first, second) => first - second);
+  update();
+}
+
+function choiceText() {
+  const comment = state.comment.replace(/\s+/g, ' ').trim();
+  const favorites = state.favorites.length ? state.favorites.join(', ') : 'none';
+  return `VARIANTS ${name}\nfavorites = ${favorites}${comment ? ` | ${comment}` : ''}`;
+}
+
+function update() {
+  document.body.dataset.view = state.view;
+  document.body.style.setProperty('--frame-width', state.width === 'fit' ? '100%' : `${state.width}px`);
+  document.body.style.setProperty('--card-width', state.width === 'fit' ? '360px' : `${Math.min(Number(state.width), 1280)}px`);
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
+  }
+  for (const button of document.querySelectorAll('[data-width]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.width === String(state.width)));
+  }
+  cards.forEach((node, index) => {
+    const favorite = state.favorites.includes(index + 1);
+    node.classList.toggle('favorite', favorite);
+    node.classList.toggle('current', index === state.current);
+    node.star.setAttribute('aria-pressed', String(favorite));
+    node.star.textContent = `${favorite ? '★' : '☆'} ${text.favorite}`;
+  });
+  document.getElementById('output').value = choiceText();
+  document.getElementById('status').textContent = state.favorites.length
+    ? text.favorites(state.favorites.join(', '))
+    : text.none;
+  save();
+}
+
+document.title = `${name} - variants`;
+document.getElementById('title').textContent = `${name}: ${text.count(variants.length)}`;
+for (const node of document.querySelectorAll('[data-text]')) {
+  node.textContent = text[node.dataset.text];
+}
+document.getElementById('variants').append(...cards);
+document.getElementById('comment').value = state.comment;
+document.getElementById('comment').addEventListener('input', (event) => {
+  state.comment = event.target.value;
+  update();
+});
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', () => {
+    state.view = button.dataset.view;
+    update();
+  });
+}
+for (const button of document.querySelectorAll('[data-width]')) {
+  button.addEventListener('click', () => {
+    state.width = button.dataset.width;
+    update();
+  });
+}
+// One by one: left and right arrows move between variants, F marks the current one.
+document.addEventListener('keydown', (event) => {
+  if (state.view !== 'single' || event.target.tagName === 'TEXTAREA' || !cards.length) {
+    return;
+  }
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    state.current = (state.current + (event.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length;
+    update();
+  } else if (event.key === 'f' || event.key === 'F') {
+    toggleFavorite(state.current + 1);
+  }
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const output = document.getElementById('output');
+  try {
+    await navigator.clipboard.writeText(output.value);
+  } catch {
+    output.select();
+    document.execCommand('copy');
+  }
+  document.getElementById('status').textContent = text.copied;
+});
+update();
+</script>
+</body>
+</html>

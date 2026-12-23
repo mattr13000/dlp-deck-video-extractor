@@ -1,0 +1,11 @@
+{
+  "stack": ["Python", "yt-dlp"],
+  "tickets": "local",
+  "prefix": "APP",
+  "checks": {
+    "test": ["{python}", "-m", "unittest", "discover", "tests"]
+  },
+  "default_checks": ["test"],
+  "orchestration": {},
+  "name": "dlp-deck-video-extractor"
+}
