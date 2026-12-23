@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-5 (Return JSON errors from every API route)
+- What: Return JSON for unexpected API failures and invalid POST bodies, including on shared LocalServer routes. Close interrupted responses and connections with unread POST data.
+- Why: Give the page readable errors without exposing exception details or appending JSON to a file or event stream.
+- Next: None.
+
 ## APP-4 (Remove local paths from copied error reports)
 - What: Also redact Windows extended-length paths that start with \\?\ or \\.\.
 - Why: The review found that the drive and user folder after this prefix stayed in the report.
