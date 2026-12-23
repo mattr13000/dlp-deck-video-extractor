@@ -8,7 +8,7 @@ import webbrowser
 
 import localserver
 from dlp_deck.core.i18n import msg
-from dlp_deck.core.settings import APP_DIR, DATA_DIR, DEFAULT_PORT, REPO
+from dlp_deck.core.settings import APP_DIR, CONNECTION_BACKLOG, DATA_DIR, DEFAULT_PORT, REPO
 from dlp_deck.core.system import refresh_path
 from dlp_deck.downloads.actions import busy
 from dlp_deck.downloads.heartbeat import watchdog
@@ -18,6 +18,10 @@ from dlp_deck.web.status import app_status
 
 # Python files whose change on disk shows the "code changed, restart" banner
 WATCHED = ("*.py", "dlp_deck/*.py", "dlp_deck/*/*.py")
+
+
+class Server(localserver.Server):
+    request_queue_size = CONNECTION_BACKLOG   # Python's default of 5 refuses connections when several pages load
 
 
 def parse_args():
@@ -60,7 +64,7 @@ def main() -> None:
     Handler.extra_origins = set(args.allow_origin)
     Handler.ls = ls
     try:
-        server = localserver.Server(("127.0.0.1", args.port), Handler)   # exclusive port, even on Windows
+        server = Server(("127.0.0.1", args.port), Handler)   # exclusive port, even on Windows
     except OSError as exc:
         sys.exit(f"Cannot listen on port {args.port}: {exc.strerror or exc}")
     server.daemon_threads = True

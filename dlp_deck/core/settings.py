@@ -20,6 +20,7 @@ TMP_NAME = ".dlp-deck-tmp"                             # in the output folder: o
 
 # ── server ──
 DEFAULT_PORT = 8765
+CONNECTION_BACKLOG = 128  # connections waiting to be accepted: one page opens dozens of files at once
 MAX_BODY = 1_000_000  # request body in bytes
 REPO = "mattr13000/dlp-deck-video-extractor"
 
