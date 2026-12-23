@@ -5,7 +5,9 @@
 #pl-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #pl-status, #player > .hint { margin-block: 8px; overflow-wrap: anywhere; }
 #pl-status:empty { margin: 0; }
-#pl-queue .row { flex-wrap: wrap; }
+#pl-queue .row, #pl-loop { flex-wrap: wrap; }
+#pl-loop button { white-space: normal; }
+#pl-loop [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #pl-queue [aria-disabled="true"] { color: var(--muted); cursor: default; }
 #pl-queue [aria-pressed="true"], #pl-list [aria-current="true"] {
   border-color: var(--accent); color: var(--accent);

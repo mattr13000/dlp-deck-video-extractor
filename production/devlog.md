@@ -1,5 +1,10 @@
 # Developer log
 
+## APP-18 (Loop a file, the queue or a passage)
+- What: Added remembered repeat modes and temporary A to B passage loops in the player.
+- Why: Listen to a file, queue or passage repeatedly without restarting playback by hand.
+- Next: None.
+
 ## APP-17 (Play Library files one after another)
 - What: Focus the media when the player opens and changes file, keep the shortcuts active on it, and show status text only for problems.
 - Why: The review found that Space closed the player just after opening it, and that K and Shift+N stopped working after a click on the video.

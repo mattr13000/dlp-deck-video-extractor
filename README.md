@@ -72,6 +72,10 @@ The **Library** tab shows every video and audio file of the output folder and it
 
 Playback follows the Library cards visible when you open the player. Use Previous, Next or the file list to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.
 
+The Repeat button cycles through Off, All and One. Repeat All wraps Previous and Next and keeps the same shuffled order on each round. With Automatic play off, Repeat All waits for you at the end of each file. Repeat One restarts the file even with Automatic play off. When you open a single file from Queue or History, the choices are Off and One.
+
+Use Set A and Set B to mark a passage at the current playback positions. B must come after A. Placing A at or after B clears B. An active passage takes priority over Repeat and returns to A at B or at the end of the file. Clear passage removes both points. Changing or closing the file also clears the points. The repeat mode is remembered.
+
 Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards, and for the other results when sorting by duration. They are kept in `data/library/`; previews unused for a week are deleted.
 
 ## Automatic recovery

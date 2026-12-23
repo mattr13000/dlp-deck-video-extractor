@@ -12,7 +12,8 @@ export function libraryPrefs(stored) {
   };
 }
 
-export const playbackPrefs = { automatic: true, shuffle: false };
+export const REPEAT_MODES = ["off", "all", "one"];
+export const playbackPrefs = { automatic: true, shuffle: false, repeat: "off" };
 
 const PREFS_KEY = "dlp-deck.prefs";
 const FIELDS = ["quality", "container", "audio_format", "audio_quality"];
@@ -24,6 +25,7 @@ export function savePrefs() {
   prefs.library_filter = $("#library-filter").value;
   prefs.player_auto = playbackPrefs.automatic;
   prefs.player_shuffle = playbackPrefs.shuffle;
+  prefs.player_repeat = playbackPrefs.repeat;
   prefs.embed_thumbnail = $("#embed_thumbnail").checked;
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
 }
@@ -34,6 +36,7 @@ export function loadPrefs() {
   p ??= {};
   playbackPrefs.automatic = typeof p.player_auto === "boolean" ? p.player_auto : true;
   playbackPrefs.shuffle = typeof p.player_shuffle === "boolean" ? p.player_shuffle : false;
+  playbackPrefs.repeat = REPEAT_MODES.includes(p.player_repeat) ? p.player_repeat : "off";
   const library = libraryPrefs(p);
   $("#library-sort").value = library.sort;
   $("#library-filter").value = library.filter;
