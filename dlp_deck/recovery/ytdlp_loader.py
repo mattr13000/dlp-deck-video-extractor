@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import importlib
-import re
 
-ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+from dlp_deck.core.errors import clean_message as clean_message
 
 
 def ytdlp():
@@ -14,11 +13,6 @@ def ytdlp():
 
 def ytdlp_version() -> str:
     return importlib.import_module("yt_dlp.version").__version__
-
-
-def clean_message(exc: BaseException) -> str:
-    """Error text without terminal colors or the 'ERROR:' prefix."""
-    return re.sub(r"^ERROR:\s*", "", ANSI_RE.sub("", str(exc))).strip()
 
 
 def extract(ydl, url: str, download: bool, extra: dict):

@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from dlp_deck.core.settings import (AUDIO_FORMATS, AUDIO_QUALITIES, SOCKET_TIMEOUT, VIDEO_CONTAINERS,
-                                    VIDEO_QUALITIES)
+from dlp_deck.core.settings import (
+    AUDIO_FORMATS, AUDIO_QUALITIES, CONCURRENT_FRAGMENT_DOWNLOADS, DOWNLOAD_RETRIES,
+    FRAGMENT_RETRIES, SOCKET_TIMEOUT, VIDEO_CONTAINERS, VIDEO_QUALITIES,
+)
 from dlp_deck.core.state import STATE
 from dlp_deck.dependencies.js_runtimes import js_runtime_opts
 from dlp_deck.files.naming import sanitize_name, strip_ext
@@ -55,8 +57,8 @@ def build_ytdlp_opts(job: dict, has_ffmpeg: bool, hooks: dict) -> dict:
         "noplaylist": not o["playlist"],
         "windowsfilenames": True,
         "quiet": True, "no_warnings": False, "noprogress": True,
-        "retries": 5, "fragment_retries": 5, "socket_timeout": SOCKET_TIMEOUT,
-        "concurrent_fragment_downloads": 4,
+        "retries": DOWNLOAD_RETRIES, "fragment_retries": FRAGMENT_RETRIES, "socket_timeout": SOCKET_TIMEOUT,
+        "concurrent_fragment_downloads": CONCURRENT_FRAGMENT_DOWNLOADS,
         "ignoreerrors": "only_download" if o["playlist"] else False,
         **hooks,
         **js_runtime_opts(),

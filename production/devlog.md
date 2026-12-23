@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-9 (Group user-facing limits and share error cleanup)
+- What: Group request, install, and download limits in settings and share yt-dlp error cleanup.
+- Why: Make the limits easier to find and keep error cleanup consistent while preserving existing text and values.
+- Next: None.
+
 ## APP-8 (Make the interface usable with a keyboard and screen reader)
 - What: Announce notifications from inside an open dialog.
 - Why: The review found that a modal dialog silences a live region placed outside it, so rename and install errors were not announced.

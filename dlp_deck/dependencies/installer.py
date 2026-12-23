@@ -13,13 +13,12 @@ import threading
 import time
 
 from dlp_deck.core.errors import ANSI_RE, AppError, clean_error
-from dlp_deck.core.settings import INSTALLERS_FILE, OS_KEY
+from dlp_deck.core.settings import INSTALL_LOG_LIMIT, INSTALL_TIMEOUT, INSTALLERS_FILE, OS_KEY
 from dlp_deck.core.state import STATE
 from dlp_deck.core.storage import read_json
 from dlp_deck.core.system import refresh_path
 from dlp_deck.dependencies import js_runtimes
 
-INSTALL_TIMEOUT = 900          # 15 min max, even if the command goes silent
 SETUP_JOBS: dict[str, dict] = {}   # tool id -> its last install (status, log…)
 
 
@@ -107,7 +106,7 @@ def _run_install(tool_id: str, opt: dict) -> None:
             if line and not re.fullmatch(r"[-\\|/█▒░\s\d.%KMGBkb/s]+", line):
                 with STATE.lock:
                     job["log"].append(line)
-                    del job["log"][:-200]
+                    del job["log"][:-INSTALL_LOG_LIMIT]
         code = proc.wait()
         timed_out = not timer.is_alive()
         timer.cancel()

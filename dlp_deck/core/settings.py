@@ -1,4 +1,4 @@
-"""Paths and tunable constants. Everything that is a 'magic number' elsewhere lives here."""
+"""Application paths, defaults, user-facing limits, and allowed options."""
 from __future__ import annotations
 
 import os
@@ -19,10 +19,20 @@ TMP_NAME = ".dlp-deck-tmp"                             # in the output folder: o
 
 # ── server ──
 DEFAULT_PORT = 8765
+MAX_BODY = 1_000_000  # request body in bytes
 REPO = "mattr13000/dlp-deck-video-extractor"
+
+# ── dependency installation ──
+INSTALL_TIMEOUT = 900  # seconds, even if the command goes silent
+INSTALL_LOG_LIMIT = 200
 
 # ── downloads ──
 MAX_HISTORY = 300
+DOWNLOAD_LOG_LIMIT = 40
+WATCHDOG_INTERVAL = 5  # seconds
+DOWNLOAD_RETRIES = 5
+FRAGMENT_RETRIES = 5
+CONCURRENT_FRAGMENT_DOWNLOADS = 4
 MAX_PARALLEL = 2
 MAX_URLS_PER_REQUEST = 50
 SOCKET_TIMEOUT = 30      # seconds without data before yt-dlp gives up on a connection
