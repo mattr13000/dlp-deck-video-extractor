@@ -1,5 +1,10 @@
 # Developer log
 
+## APP-17 (Play Library files one after another)
+- What: Play the visible Library results in one dialog with automatic next, previous, shuffle and a selectable queue.
+- Why: Let people watch or listen continuously across Library files.
+- Next: Add repeat modes in APP-18.
+
 Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-16 (Search, sort and filter the Library)

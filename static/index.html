@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/library.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dialogs.css">
+<link rel="stylesheet" href="css/player.css">
 <link rel="stylesheet" href="css/toast.css">
 </head>
 <body>
@@ -186,9 +187,22 @@
 </div>
 
 <dialog id="player" data-i18n-label="player_label">
-  <div class="row"><strong id="pl-title" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
-    <button class="btn small" id="pl-close" data-i18n="close"></button></div>
-  <div id="pl-body"></div>
+  <div class="row"><strong id="pl-title"></strong>
+    <button class="btn small" id="pl-close" autofocus data-i18n="close"></button></div>
+  <video id="pl-video" controls playsinline hidden></video>
+  <audio id="pl-audio" controls hidden></audio>
+  <p id="pl-status" role="status" aria-atomic="true"></p>
+  <section id="pl-queue" hidden>
+    <div class="row">
+      <button class="btn small" id="pl-prev" data-i18n="player_previous" data-i18n-title="player_previous_key"></button>
+      <button class="btn small" id="pl-next" data-i18n="player_next" data-i18n-title="player_next_key"></button>
+      <button class="btn small" id="pl-auto" aria-pressed="true" data-i18n="player_auto"></button>
+      <button class="btn small" id="pl-shuffle" aria-pressed="false" data-i18n="player_shuffle"></button>
+    </div>
+    <ol id="pl-list" data-i18n-label="player_queue"></ol>
+    <p class="hint" data-i18n="player_queue_shortcuts"></p>
+  </section>
+  <p class="hint" data-i18n="player_shortcuts"></p>
 </dialog>
 
 <dialog id="renamer" data-i18n-label="rename" class="narrow">
