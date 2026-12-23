@@ -4,13 +4,14 @@
 .library-controls input, .library-controls select { min-width: 0; max-width: 100%; }
 .library-clear { margin-bottom: 12px; }
 .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; }
-.library-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.library-play { display: grid; gap: 8px; width: 100%; color: inherit; font: inherit; text-align: start;
+.library-card { min-width: 0; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 8px 4px; }
+.library-play { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: subgrid / subgrid; width: 100%; color: inherit; font: inherit; text-align: start;
   border: 0; border-radius: var(--radius); background: transparent; padding: 0; cursor: pointer; }
-.library-cover { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden;
+.library-cover { grid-column: 1 / 3; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--panel-2); color: var(--muted); }
 .library-cover::before { content: "▶"; grid-area: 1 / 1; }
 .library-cover img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; visibility: hidden; min-height: 0; }
 .library-cover img.ready { visibility: visible; }
 .library-title { font-weight: 600; overflow-wrap: anywhere; }
-.library-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.library-card .sub { grid-area: 3 / 1 / 4 / 3; align-content: start; }
+.library-menu { grid-area: 2 / 2; align-self: start; font-size: 18px; line-height: 1; }

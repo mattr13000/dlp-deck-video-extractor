@@ -1,6 +1,11 @@
 // French strings: same keys as en.js (a missing key falls back to English).
 export default {
   playlists: "Playlists",
+  file_options: name => `Options de ${name}`,
+  delete_file: "Supprimer",
+  delete_confirm: name => `Mettre « ${name} » à la corbeille ? Il sera aussi retiré de tes playlists.`,
+  file_trashed: "Mis à la corbeille.",
+  delete_warning: "Fichier mis à la corbeille. Impossible de mettre à jour les playlists.",
   playlist_import_failed: "Ton téléchargement est terminé, mais la playlist n’a pas pu être enregistrée.",
   playlist_choose: "Playlist",
   playlist_create: "Créer une playlist",
@@ -11,7 +16,7 @@ export default {
   playlist_added: name => `Ajouté à « ${name} ».`,
   playlist_name: "Nom de la playlist",
   playlist_none: "Crée une playlist ici ou depuis une carte de la bibliothèque.",
-  playlist_empty: "Utilise « Ajouter à une playlist » sur une carte de la bibliothèque.",
+  playlist_empty: "Utilise « Ajouter à une playlist » dans le menu ⋮ d’une carte de la bibliothèque.",
   playlist_missing: "Absent ou indisponible",
   playlist_up: "Monter",
   playlist_down: "Descendre",

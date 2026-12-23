@@ -1,11 +1,11 @@
 // Manage playlists in their tab and hand a playable snapshot to the shared player.
 import { api } from "../core/api.js";
 import { openDialog } from "../core/dialog.js";
-import { $, onClick } from "../core/dom.js";
+import { $ } from "../core/dom.js";
 import { baseName } from "../core/format.js";
 import { toast } from "../core/toast.js";
 import { onLangChange, t } from "../i18n/i18n.js";
-import { onRenamed } from "./files.js";
+import { onFilesChanged } from "./files.js";
 import { openPlayer } from "./player.js";
 
 const endpoint = "/api/playlists";
@@ -186,7 +186,7 @@ function updateEditor() {
   $("#playlist-dialog-detail").textContent = action === "delete" ? t("playlist_confirm", playlist.name) : path || "";
 }
 
-async function openEditor(opener, action, path) {
+export async function openEditor(opener, action, path) {
   const dialog = $("#playlist-dialog");
   if (editor || opener.getAttribute("aria-disabled") === "true") return;
   if (action === "add") await refreshPlaylists();
@@ -205,8 +205,8 @@ async function openEditor(opener, action, path) {
     $("#playlist-feedback").append(region);
     editor = null;
   }, { once: true });
-  openDialog(dialog, opener, () => path && [...document.querySelectorAll("[data-playlist-add]")]
-    .find(el => el.dataset.playlistAdd === path && !el.closest("[hidden]")),
+  openDialog(dialog, opener, () => path && [...document.querySelectorAll("[data-file-menu]")]
+    .find(el => el.dataset.fileMenu === path && !el.closest("[hidden]")),
     $(path ? "#library-search" : "#tab-playlists"));
   if (action === "delete") {
     $("#playlist-cancel").focus();
@@ -271,13 +271,12 @@ export function initPlaylists() {
   for (const action of ["create", "rename", "delete"]) {
     $(`#playlist-${action}`).onclick = event => openEditor(event.currentTarget, action);
   }
-  onClick("[data-playlist-add]", opener => openEditor(opener, "add", opener.dataset.playlistAdd));
   $("#playlist-play").onclick = event => play(event.currentTarget);
   $("#playlist-destination").onchange = updateEditor;
   $("#playlist-form").onsubmit = submitEditor;
   $("#playlist-cancel").onclick = () => $("#playlist-dialog").close();
   initDrag();
-  onRenamed(() => { if (!$("#tab-playlists").hidden) return refreshPlaylists(); });
+  onFilesChanged(() => { if (!$("#tab-playlists").hidden) return refreshPlaylists(); });
   onLangChange(() => {
     render();
     if (editor) {

@@ -1,6 +1,11 @@
 // English strings. Values can be functions for strings with parameters.
 export default {
   playlists: "Playlists",
+  file_options: name => `Options for ${name}`,
+  delete_file: "Delete",
+  delete_confirm: name => `Move “${name}” to the recycle bin? It will also leave your playlists.`,
+  file_trashed: "Moved to the recycle bin.",
+  delete_warning: "File moved to the recycle bin. Playlists could not be updated.",
   playlist_import_failed: "The download finished, but the playlist couldn’t be saved.",
   playlist_choose: "Playlist",
   playlist_create: "Create playlist",
@@ -11,7 +16,7 @@ export default {
   playlist_added: name => `Added to “${name}”.`,
   playlist_name: "Playlist name",
   playlist_none: "Create a playlist here or from a Library card.",
-  playlist_empty: "Use Add to playlist on a Library card to add files.",
+  playlist_empty: "Use Add to playlist in the ⋮ menu of a Library card to add files.",
   playlist_missing: "Missing or unavailable",
   playlist_up: "Move up",
   playlist_down: "Move down",

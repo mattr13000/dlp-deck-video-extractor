@@ -4,7 +4,7 @@ import { $, onClick } from "../core/dom.js";
 import { esc } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { probe } from "./analysis.js";
-import { fileRow, onRenamed } from "./files.js";
+import { fileRow, onFilesChanged } from "./files.js";
 
 let lastHistJson = "";
 
@@ -40,7 +40,7 @@ function renderHistory(hist) {
 
 export function initHistory() {
   onLangChange(() => refreshHistory(true));
-  onRenamed(() => refreshHistory(true));
+  onFilesChanged(() => refreshHistory(true));
   // "Paste again": back to the link box, analyzed at once
   onClick("[data-reuse]", el => {
     $("#urls").value = el.dataset.reuse;

@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-22 (Library card menu with delete)
+- What: Replace the buttons of Library cards with one options menu, and add Delete, which moves the file to the recycle bin after a confirmation.
+- Why: The user found the buttons too heavy and wanted to delete files from the app.
+- Next: None.
+
 ## APP-21 (Square thumbnails and a Playlists tab)
 - What: Show Library thumbnails as squares of the same width, and move playlists to their own tab beside the Library.
 - Why: The user asked for both after trying the Library.

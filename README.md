@@ -68,7 +68,7 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 
 ## Library
 
-The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file in the browser; Rename, Save and Show work as in the queue. What can be played depends on the browser's codecs.
+The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file in the browser. Its **⋮** menu can rename, save or show the file, add it to a playlist, or delete it. **Delete** asks first, moves the file to the recycle bin and removes it from your playlists. What can be played depends on the browser's codecs.
 
 Playback follows the Library cards visible when you open the player. Use Previous, Next or the file list to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.
 
@@ -76,7 +76,7 @@ The Repeat button cycles through Off, All and One. Repeat All wraps Previous and
 
 Use Set A and Set B to mark a passage at the current playback positions. B must come after A. Placing A at or after B clears B. An active passage takes priority over Repeat and returns to A at B or at the end of the file. Clear passage removes both points. Changing or closing the file also clears the points. The repeat mode is remembered.
 
-Open the **Playlists** tab to create, rename, delete, or play a collection. Use **Add to playlist** on a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files. A **Whole playlist** download creates a playlist with the files that finished, in source order. Downloading the same playlist again appends new items and keeps your name, order and removals.
+Open the **Playlists** tab to create, rename, delete, or play a collection. Use **Add to playlist** in the **⋮** menu of a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files. A **Whole playlist** download creates a playlist with the files that finished, in source order. Downloading the same playlist again appends new items and keeps your name, order and removals.
 
 Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards, and for the other results when sorting by duration. They are kept in `data/library/`; previews unused for a week are deleted.
 

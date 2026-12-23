@@ -1,0 +1,8 @@
+/* Menu of file actions, opened from a Library card */
+.menu { position: fixed; inset: auto; margin: 0; width: 220px; padding: 6px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel-2); color: var(--text); }
+.menu [role="menuitem"] { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; color: inherit; font-size: 14px; text-align: start; text-decoration: none; cursor: pointer; }
+.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus { background: var(--button-hover-surface); }
+.menu .danger, .btn.danger { color: var(--err); }
+.btn.danger { border-color: var(--error-border); }

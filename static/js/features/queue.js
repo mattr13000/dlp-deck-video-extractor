@@ -7,7 +7,7 @@ import { app } from "../core/state.js";
 import { copyText, toast } from "../core/toast.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import { copyLogsBtn, errorReport } from "./error-report.js";
-import { fileRow, onRenamed } from "./files.js";
+import { fileRow, onFilesChanged } from "./files.js";
 import { refreshHistory } from "./history.js";
 import { errorClassHtml, recoveryText, stepsText } from "./recovery-labels.js";
 
@@ -167,7 +167,7 @@ async function discard(el) {
 
 export function initQueue() {
   onLangChange(() => pollJobs(true));
-  onRenamed(() => pollJobs(true));
+  onFilesChanged(() => pollJobs(true));
   onClick("[data-cancel]", el => cancel(el.dataset.cancel));
   onClick("[data-resume]", resume);
   onClick("[data-discard]", discard);

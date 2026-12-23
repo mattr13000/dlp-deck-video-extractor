@@ -56,6 +56,8 @@ MESSAGES = {
     "invalid_name": {"en": "Invalid name", "fr": "Nom invalide"},
     "name_taken": {"en": "A file with this name already exists", "fr": "Un fichier porte déjà ce nom"},
     "rename_failed": {"en": "Could not rename (file open?): {err}", "fr": "Renommage impossible (fichier ouvert ?) : {err}"},
+    "trash_failed": {"en": "Could not move this file to the recycle bin. It may be open in another app.",
+                     "fr": "Impossible de mettre ce fichier à la corbeille. Il est peut-être ouvert ailleurs."},
     "missing_folder": {"en": "Missing folder", "fr": "Dossier manquant"},
     "unknown_tool": {"en": "Unknown tool", "fr": "Outil inconnu"},
     "unknown_option": {"en": "Unknown install option", "fr": "Option d'installation inconnue"},

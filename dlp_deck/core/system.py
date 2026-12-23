@@ -1,4 +1,4 @@
-"""Operating system helpers: PATH reload, file manager, hidden folders."""
+"""Operating system helpers: PATH reload, file manager, recycle bin, hidden folders."""
 from __future__ import annotations
 
 import os
@@ -44,6 +44,43 @@ def open_path(path: Path, reveal: bool = False) -> None:
         subprocess.Popen(["open", "-R", str(path)] if reveal else ["open", str(path)])
     else:
         subprocess.Popen(["xdg-open", str(path.parent if reveal else path)])
+
+
+def _recycle_windows(path: Path) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    class Operation(ctypes.Structure):   # SHFILEOPSTRUCTW
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                    ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+
+    # Silent, but Windows itself still warns when the drive has no recycle bin (0x4000).
+    flags = 0x40 | 0x10 | 0x4 | 0x400 | 0x4000
+    paths = ctypes.create_unicode_buffer(str(path) + "\0")   # a list: it ends with two null characters
+    operation = Operation(None, 3, ctypes.cast(paths, wintypes.LPCWSTR), None, flags, False, None, None)
+    code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(operation))
+    if code:
+        raise OSError(f"Recycle bin error {code}")
+
+
+def move_to_trash(path: Path) -> None:
+    """Move a file to the recycle bin. Raises OSError if it is still there, never deletes it for good."""
+    if OS_KEY == "windows":
+        _recycle_windows(path)
+    else:
+        if OS_KEY == "darwin":
+            command = ["osascript", "-e", "on run argv", "-e",
+                       'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)',
+                       "-e", "end run", str(path)]
+        else:
+            command = ["gio", "trash", "--", str(path)]
+        try:
+            subprocess.run(command, check=True, capture_output=True, timeout=30)
+        except subprocess.SubprocessError as exc:
+            raise OSError("Recycle bin error") from exc
+    if path.exists():
+        raise OSError("The file is still there")
 
 
 def hide_folder(path: Path) -> None:

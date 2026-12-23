@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/tabs.css">
 <link rel="stylesheet" href="css/jobs.css">
 <link rel="stylesheet" href="css/library.css">
+<link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/playlists.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dialogs.css">
@@ -241,6 +242,24 @@
       <button type="submit" class="btn" id="playlist-submit"></button>
       <button type="button" class="btn" id="playlist-cancel" data-i18n="cancel"></button>
     </div>
+  </form>
+</dialog>
+
+<div id="file-menu" class="menu" role="menu" popover>
+  <button type="button" role="menuitem" tabindex="-1" data-command="rename" data-i18n="rename"></button>
+  <a role="menuitem" tabindex="-1" download data-command="save" data-i18n="save_file"></a>
+  <button type="button" role="menuitem" tabindex="-1" data-command="reveal" data-i18n="show"></button>
+  <button type="button" role="menuitem" tabindex="-1" data-command="playlist" data-i18n="playlist_add"></button>
+  <button type="button" role="menuitem" tabindex="-1" data-command="delete" class="danger" data-i18n="delete_file"></button>
+</div>
+
+<dialog id="deleter" class="narrow" aria-labelledby="deleter-title">
+  <form id="delete-form">
+    <strong id="deleter-title" data-i18n="delete_file"></strong>
+    <p id="deleter-text"></p>
+    <div class="row"><div class="spacer"></div>
+      <button type="button" class="btn" id="del-cancel" data-i18n="cancel" autofocus></button>
+      <button type="submit" class="btn danger" data-i18n="delete_file"></button></div>
   </form>
 </dialog>
 

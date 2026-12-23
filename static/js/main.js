@@ -5,6 +5,7 @@ import { initAnalysis } from "./features/analysis.js";
 import { initDownload } from "./features/download.js";
 import { initFilename } from "./features/filename.js";
 import { initFiles } from "./features/files.js";
+import { initFileMenu } from "./features/file-menu.js";
 import { initHistory } from "./features/history.js";
 import { initLibrary } from "./features/library.js";
 import { initInstaller } from "./features/installer.js";
@@ -32,6 +33,7 @@ initFiles();
 initPlayer();
 initLibrary();
 initPlaylists();
+initFileMenu();
 initTabs();
 
 migrateOldSettings();

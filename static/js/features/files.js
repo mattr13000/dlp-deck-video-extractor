@@ -1,4 +1,4 @@
-// A downloaded file row (play, rename, save, show in folder) and the rename dialog.
+// A downloaded file row (play, rename, save, show in folder), and the rename and delete dialogs.
 import { openDialog } from "../core/dialog.js";
 import { api } from "../core/api.js";
 import { $, onClick } from "../core/dom.js";
@@ -7,8 +7,9 @@ import { toast } from "../core/toast.js";
 import { t } from "../i18n/i18n.js";
 
 let renaming = null;
-const renamedListeners = [];
-export function onRenamed(fn) { renamedListeners.push(fn); }   // lists showing file names re-render
+let deleting = null;
+const changeListeners = [];
+export function onFilesChanged(fn) { changeListeners.push(fn); }   // lists showing files re-render
 
 export function fileRow(p, exists = true) {
   const playable = AUDIO_EXT.test(p) || VIDEO_EXT.test(p);
@@ -31,12 +32,12 @@ function openFileDialog(id, opener, action, file) {
     const cards = panel.querySelectorAll("[data-job]");
     const scope = card ? [...cards].find(item => item.dataset.job === card.dataset.job) : panel;
     return [...(scope?.querySelectorAll(`[data-${action}]`) || [])]
-      .find(button => button.dataset[action] === file());
+      .find(button => button.dataset[action] === file())
+      || [...panel.querySelectorAll("[data-file-menu]")].find(button => button.dataset.fileMenu === file());
   }, panel);
 }
 
-function openRename(opener) {
-  const p = opener.dataset.rename;
+export function openRename(opener, p = opener.dataset.rename) {
   const file = { path: p };
   renaming = file;
   const name = baseName(p), dot = name.lastIndexOf(".");
@@ -52,15 +53,40 @@ async function submitRename(e) {
     const file = renaming;
     const result = await api("/api/rename", { path: file.path, name: $("#rn-input").value });
     file.path = result.path;
-    await Promise.all(renamedListeners.map(fn => fn()));
+    await Promise.all(changeListeners.map(fn => fn()));
     if (renaming === file) $("#renamer").close();
     toast(t(result.warning ? "playlist_rename_warning" : "renamed"), Boolean(result.warning));
   } catch (err) { toast(err.message, true); }
 }
 
+export function openDelete(opener, path) {
+  deleting = { path };
+  $("#deleter-text").textContent = t("delete_confirm", baseName(path));
+  openFileDialog("#deleter", opener, "delete", () => path);
+}
+
+async function submitDelete(e) {
+  e.preventDefault();
+  if (!deleting) return;
+  const { path } = deleting;
+  deleting = null;   // one request, even on a double click
+  try {
+    const result = await api("/api/delete", { path });
+    await Promise.all(changeListeners.map(fn => fn()));
+    toast(t(result.warning ? "delete_warning" : "file_trashed"), Boolean(result.warning));
+  } catch (err) { toast(err.message, true); }
+  $("#deleter").close();
+}
+
+export function reveal(opener, path = opener.dataset.reveal) {
+  api("/api/open", { path }).catch(err => toast(err.message, true));
+}
+
 export function initFiles() {
-  onClick("[data-rename]", openRename);
-  onClick("[data-reveal]", el => api("/api/open", { path: el.dataset.reveal }).catch(err => toast(err.message, true)));
+  onClick("[data-rename]", opener => openRename(opener));
+  onClick("[data-reveal]", opener => reveal(opener));
+  $("#delete-form").onsubmit = submitDelete;
+  $("#del-cancel").onclick = () => $("#deleter").close();
   $("#rename-form").onsubmit = submitRename;
   $("#rn-cancel").onclick = () => $("#renamer").close();
 }
