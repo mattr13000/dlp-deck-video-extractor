@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-6 (Move color literals into design tokens)
+- What: Use shared design tokens for the remaining hex colors in component stylesheets.
+- Why: Keep color values in one place while preserving the interface colors.
+- Next: None.
+
 ## APP-4 (Remove local paths from copied error reports)
 - What: Also redact Windows extended-length paths that start with \\?\ or \\.\.
 - Why: The review found that the drive and user folder after this prefix stayed in the report.
