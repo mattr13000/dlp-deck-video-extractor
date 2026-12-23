@@ -1,7 +1,10 @@
 {
   "stack": [
     "Python",
-    "yt-dlp"
+    "yt-dlp",
+    "HTML",
+    "CSS",
+    "Vanilla JavaScript (ES modules)"
   ],
   "tickets": "local",
   "prefix": "APP",
@@ -12,11 +15,27 @@
       "unittest",
       "discover",
       "tests"
+    ],
+    "test-ui": [
+      "node",
+      "--test",
+      "tests/js/*.test.mjs"
+    ],
+    "lint": [
+      "node",
+      "--input-type=module",
+      "-e",
+      "import { spawnSync } from 'node:child_process'; for (const script of ['style', 'colors']) { const result = spawnSync(process.execPath, ['.harness/lint/' + script + '.mjs'], { stdio: 'inherit' }); if (result.status !== 0) process.exitCode = 1; }"
     ]
   },
   "default_checks": [
-    "test"
+    "test",
+    "test-ui"
   ],
+  "lint": {
+    "files": ["static/**"],
+    "tokens": ["static/css/base.css"]
+  },
   "orchestration": {
     "worker": "codex gpt-6.2-sol",
     "reviewer": "claude claude-opus-5-6"

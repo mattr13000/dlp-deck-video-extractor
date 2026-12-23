@@ -121,7 +121,11 @@ cd dlp-deck-video-extractor
 
 The first run creates a `.venv/` virtual environment and installs `yt-dlp[default]`, plus `curl_cffi` when the platform has it. Dependencies are installed again only when `requirements.txt` changes, so later runs no longer need the network to start.
 
-Tests: `python -m unittest discover tests`.
+Run the Python tests with `python -m unittest discover tests` and the UI tests
+with `node --test "tests/js/*.test.mjs"` (verified with Node.js 24).
+On the development branch, `node .harness/run.mjs check` runs both suites.
+Run `node .harness/run.mjs check lint` to report style and color violations
+in `static/`. Existing violations make that check fail.
 
 `start.bat` / `start.sh` start the server again when it exits with code 3 (restart asked from the page), without opening a new tab. A normal stop closes the window; an error keeps it open (`pause`).
 

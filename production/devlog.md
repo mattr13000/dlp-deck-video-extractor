@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-1 (Make the harness checks cover this app)
+- What: Run Python and UI tests by default, scan static assets with both linters, and record the desktop-only target.
+- Why: Give later tickets checks that cover the app's Python and browser code.
+- Next: Add lint to the default checks after APP-6, APP-7 and APP-8 are merged.
+
 ## APP-13 (Reconcile work made on main)
 - What: Document one way to bring back a change made on main, and stop repeating released entries afterwards.
 - Why: A direct commit on main would have blocked every later release.
