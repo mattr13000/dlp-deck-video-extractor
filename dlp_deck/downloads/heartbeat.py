@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 
 from dlp_deck.core.errors import clean_error
-from dlp_deck.core.settings import HARD_STALL
+from dlp_deck.core.settings import DOWNLOAD_LOG_LIMIT, HARD_STALL, WATCHDOG_INTERVAL
 from dlp_deck.core.state import STATE
 from dlp_deck.recovery import Stalled
 
@@ -53,14 +53,14 @@ class QuietLogger:
             return
         with STATE.lock:
             self.job["log"].append({"level": level, "msg": clean_error(text), "attempt": self.job.get("attempt", 1)})
-            del self.job["log"][:-40]
+            del self.job["log"][:-DOWNLOAD_LOG_LIMIT]
 
 
 def watchdog() -> None:
     """Thread: flags jobs where yt-dlp shows no sign of life; the next heartbeat raises Stalled.
     Post-processing (ffmpeg) is left alone: converting a long file can be silent for a while."""
     while True:
-        time.sleep(5)
+        time.sleep(WATCHDOG_INTERVAL)
         now = time.time()
         with STATE.lock:
             for job in STATE.jobs.values():

@@ -11,11 +11,10 @@ from urllib.parse import parse_qs, urlparse
 
 from dlp_deck.core.errors import AppError, clean_error
 from dlp_deck.core.i18n import OS_LANG, msg
-from dlp_deck.core.settings import LANGS
+from dlp_deck.core.settings import LANGS, MAX_BODY
 from dlp_deck.files.access import is_servable
 from dlp_deck.web import routes, security, static_files
 
-MAX_BODY = 1_000_000
 SHARED_POST_ROUTES = {"/api/busy", "/api/restart", "/api/shutdown"}
 
 
