@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions</title>
+<style>
+:root {
+  --background: #f6f6f3; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5f5a; --border: #d8d8d2;
+  --accent: #2f5fd0; --accent-text: #ffffff; --recommended: #e7efe1; --recommended-text: #2c5a1e; --focus: #2f5fd0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161615; --surface: #20201f; --text: #ececea; --muted: #a8a8a2; --border: #3a3a37;
+    --accent: #7ea2ff; --accent-text: #10131a; --recommended: #24331d; --recommended-text: #b5dc9f; --focus: #7ea2ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+.intro { color: var(--muted); margin: 0 0 20px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+fieldset { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 0 0 16px; padding: 16px; }
+legend { font-weight: 600; padding: 0 4px; }
+.context { color: var(--muted); margin: 0 0 12px; }
+.option { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 6px; }
+.option:hover { background: var(--background); }
+.option input { margin-top: 5px; }
+.impact { display: block; color: var(--muted); font-size: 0.9rem; }
+.badge { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 10px; font-size: 0.8rem; background: var(--recommended); color: var(--recommended-text); }
+label.comment { display: block; margin-top: 10px; color: var(--muted); font-size: 0.9rem; }
+textarea { width: 100%; font: inherit; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.output { margin-top: 24px; }
+.output textarea { font-family: ui-monospace, monospace; font-size: 0.9rem; min-height: 9rem; }
+.status { color: var(--muted); min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="intro" id="intro"></p>
+  <div class="toolbar">
+    <button type="button" id="accept-all">Accept all recommendations</button>
+    <button type="button" id="reset">Clear answers</button>
+  </div>
+  <form id="questions"></form>
+  <section class="output" aria-labelledby="output-title">
+    <h2 id="output-title">Answers to paste in the chat</h2>
+    <div class="toolbar">
+      <button type="button" class="primary" id="copy">Copy answers</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <textarea id="output" readonly aria-labelledby="output-title"></textarea>
+  </section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const storageKey = `harness-decision:${data.name}`;
+const LATER = 'later';
+// Interface text in the browser's language. Questions come in the user's language from the agent.
+const TEXT = {
+  en: {
+    acceptAll: 'Accept all recommendations', reset: 'Clear answers', outputTitle: 'Answers to paste in the chat',
+    copy: 'Copy answers', recommended: 'Recommended', later: 'Decide later', laterImpact: 'Leave this choice open for now.',
+    comment: 'Comment (optional)', open: (count) => `${count} question(s) still open.`, complete: 'Every question has an answer.',
+    copied: 'Copied. Paste it in the chat.', suffix: 'decisions',
+    intro: 'Pick an option for each question, or decide later. Your answers stay in this browser until you paste them in the chat.',
+  },
+  fr: {
+    acceptAll: 'Accepter toutes les recommandations', reset: 'Effacer les réponses', outputTitle: 'Réponses à coller dans le chat',
+    copy: 'Copier les réponses', recommended: 'Recommandé', later: 'Décider plus tard', laterImpact: 'Laisser ce choix ouvert pour l\'instant.',
+    comment: 'Commentaire (facultatif)', open: (count) => `${count} question(s) encore ouverte(s).`, complete: 'Chaque question a une réponse.',
+    copied: 'Copié. Colle-le dans le chat.', suffix: 'décisions',
+    intro: 'Choisis une option par question, ou décide plus tard. Tes réponses restent dans ce navigateur jusqu\'à ce que tu les colles dans le chat.',
+  },
+};
+const text = TEXT[(globalThis.navigator?.language ?? 'en').slice(0, 2)] ?? TEXT.en;
+
+function loadDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+    return draft && draft.version === data.version ? draft.answers : null;
+  } catch {
+    return null;
+  }
+}
+
+const answers = loadDraft() ?? structuredClone(data.recorded);
+
+function saveDraft() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({ version: data.version, answers }));
+  } catch {
+    // Private windows can refuse storage. The form still works for this visit.
+  }
+}
+
+function element(tag, properties = {}, children = []) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+function optionRow(question, id, label, impact, recommended) {
+  const input = element('input', { type: 'radio', name: question.id, value: id, checked: answers[question.id]?.choice === id });
+  input.addEventListener('change', () => {
+    answers[question.id] = { choice: id, comment: answers[question.id]?.comment ?? '' };
+    update();
+  });
+  const text = element('span', {}, [label]);
+  if (recommended) {
+    text.append(element('span', { className: 'badge', textContent: text.recommended }));
+  }
+  if (impact) {
+    text.append(element('span', { className: 'impact', textContent: impact }));
+  }
+  return element('label', { className: 'option' }, [input, text]);
+}
+
+function questionBlock(question) {
+  const fieldset = element('fieldset', {}, [element('legend', { textContent: question.question })]);
+  if (question.context) {
+    fieldset.append(element('p', { className: 'context', textContent: question.context }));
+  }
+  for (const option of question.options) {
+    fieldset.append(optionRow(question, option.id, option.label, option.impact, option.id === question.recommended));
+  }
+  fieldset.append(optionRow(question, LATER, text.later, text.laterImpact, false));
+  const comment = element('textarea', { rows: 2, value: answers[question.id]?.comment ?? '' });
+  comment.addEventListener('input', () => {
+    answers[question.id] = { choice: answers[question.id]?.choice ?? '?', comment: comment.value };
+    update();
+  });
+  fieldset.append(element('label', { className: 'comment' }, [text.comment, comment]));
+  return fieldset;
+}
+
+function answerText() {
+  const lines = [`DECISIONS ${data.name}`];
+  for (const question of data.questions) {
+    const answer = answers[question.id];
+    const comment = (answer?.comment ?? '').replace(/\s+/g, ' ').trim();
+    lines.push(`${question.id} = ${answer?.choice ?? '?'}${comment ? ` | ${comment}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+function update() {
+  saveDraft();
+  document.getElementById('output').value = answerText();
+  const open = data.questions.filter((question) => !answers[question.id] || answers[question.id].choice === '?').length;
+  document.getElementById('status').textContent = open ? text.open(open) : text.complete;
+}
+
+function render() {
+  document.getElementById('questions').replaceChildren(...data.questions.map(questionBlock));
+  update();
+}
+
+document.documentElement.lang = text === TEXT.fr ? 'fr' : 'en';
+document.title = `${data.title} - ${text.suffix}`;
+document.getElementById('accept-all').textContent = text.acceptAll;
+document.getElementById('reset').textContent = text.reset;
+document.getElementById('output-title').textContent = text.outputTitle;
+document.getElementById('copy').textContent = text.copy;
+document.getElementById('title').textContent = data.title;
+document.getElementById('intro').textContent = data.context || text.intro;
+document.getElementById('accept-all').addEventListener('click', () => {
+  for (const question of data.questions) {
+    if (question.recommended) {
+      answers[question.id] = { choice: question.recommended, comment: answers[question.id]?.comment ?? '' };
+    }
+  }
+  render();
+});
+document.getElementById('reset').addEventListener('click', () => {
+  for (const id of Object.keys(answers)) {
+    delete answers[id];
+  }
+  render();
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const output = document.getElementById('output');
+  try {
+    await navigator.clipboard.writeText(output.value);
+  } catch {
+    output.select();
+    document.execCommand('copy');
+  }
+  document.getElementById('status').textContent = text.copied;
+});
+render();
+</script>
+</body>
+</html>

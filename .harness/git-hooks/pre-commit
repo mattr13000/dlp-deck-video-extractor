@@ -1,0 +1,4 @@
+#!/bin/sh
+# Mattr Web Harness: refuse direct commits on protected branches, except the first commit of a new repository.
+# Enabled only by `node .harness/run.mjs hooks --enable`. The logic lives in run.mjs.
+exec node .harness/run.mjs branch-check

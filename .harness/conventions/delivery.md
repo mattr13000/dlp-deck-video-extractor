@@ -1,0 +1,14 @@
+# Tickets and Git
+
+Record the finishing commit in a ticket's evidence before setting `verified`. The versioned devlog is the durable record of delivered work. Run `node .harness/run.mjs tickets board --open` for a read-only overview in the browser. Run `node .harness/run.mjs tickets export FILE` before moving to another machine.
+
+Use `dev` for routine integration, a dedicated branch for a large feature and isolated branches for parallel workers. Check the actual branch first. If the project uses a different layout, ask before changing it. For an approved new repository, make the initial commit on `main`, then create `dev` from it. Preserve intermediate commits with ordinary merges. Follow approval boundaries in the shared agreement.
+
+Use conventional commits. For `feat`, add a separate `Task: PREFIX-12` line using the project prefix. A `fix` from a ticket adds its line too. A quick fix requested directly needs no ticket: commit it as `fix` without a `Task:` line. Whenever a `Task:` line is present, stage a matching entry at the top of `production/devlog.md` in the same commit.
+
+    ## PREFIX-12 (Title)
+    - What: Observable change
+    - Why: User impact or decision
+    - Next: Remaining work or none
+
+Run `node .harness/run.mjs commit-check <message-file>` on the proposed message and staged diff. When the harness hooks are enabled, Git runs it on every commit. It checks structure only. Review the content and file scope yourself.

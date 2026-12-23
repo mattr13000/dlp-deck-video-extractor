@@ -1,0 +1,2 @@
+# Git hooks run under sh, which rejects CRLF line endings.
+git-hooks/* text eol=lf
