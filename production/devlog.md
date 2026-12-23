@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-8 (Make the interface usable with a keyboard and screen reader)
+- What: Announce notifications from inside an open dialog.
+- Why: The review found that a modal dialog silences a live region placed outside it, so rename and install errors were not announced.
+- Next: Listen once with a real screen reader: only the browser's accessibility data was checked.
+
 ## APP-3 (Keep yt-dlp stable during a manual update)
 - What: Build each attempt's options after the update wait, count recovery checks as use of yt-dlp, and keep all tests away from the user's data folder.
 - Why: The review found that a waiting download mixed the old and new yt-dlp, failed once, and then sent browser cookies to the site for no reason.
