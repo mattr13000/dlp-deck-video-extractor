@@ -1,6 +1,11 @@
 # Developer log
 
 ## APP-17 (Play Library files one after another)
+- What: Focus the media when the player opens and changes file, keep the shortcuts active on it, and show status text only for problems.
+- Why: The review found that Space closed the player just after opening it, and that K and Shift+N stopped working after a click on the video.
+- Next: None.
+
+## APP-17 (Play Library files one after another)
 - What: Play the visible Library results in one dialog with automatic next, previous, shuffle and a selectable queue.
 - Why: Let people watch or listen continuously across Library files.
 - Next: Add repeat modes in APP-18.

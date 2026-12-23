@@ -21,7 +21,10 @@ function announce(key, ...args) {
 }
 
 function renderNotice() {
-  $("#pl-status").textContent = notice ? t(notice.key, ...notice.args) : "";
+  const status = $("#pl-status");
+  status.textContent = notice ? t(notice.key, ...notice.args) : "";
+  // The title already shows the current file: only screen readers need this message.
+  status.classList.toggle("visually-hidden", notice?.key === "player_selected");
 }
 
 function updateControls() {
@@ -125,6 +128,7 @@ function attemptPlay(entry) {
 }
 
 function startCurrent(message = "player_selected", ...args) {
+  const mediaFocused = document.activeElement === source?.media;
   stopMedia();
   const { path, name = baseName(path) } = queue.current;
   const media = $(VIDEO_EXT.test(path) ? "#pl-video" : "#pl-audio");
@@ -134,6 +138,7 @@ function startCurrent(message = "player_selected", ...args) {
   showCurrent();
   announce(message, ...args, name);
   media.hidden = false;
+  if (mediaFocused) media.focus({ preventScroll: true });
   Object.assign(media, mediaPrefs);
   const options = { signal: entry.events.signal };
   media.addEventListener("ended", () => {
@@ -172,6 +177,7 @@ function openPlayer(opener) {
     button.dataset.play === path && button.closest("[data-job]")?.dataset.job === job
     && !button.closest("[hidden]")), library ? $("#library-search") : panel);
   startCurrent();
+  source.media.focus({ preventScroll: true });   // Space then plays or pauses, natively
 }
 
 function resetPlayer() {
@@ -193,12 +199,12 @@ function shortcut(event) {
   const { target, key } = event;
   if (!source || event.defaultPrevented || event.repeat || event.isComposing
       || event.ctrlKey || event.altKey || event.metaKey
-      || target.closest("input, textarea, select, [contenteditable], audio, video")) return;
+      || target.closest("input, textarea, select, [contenteditable]")) return;
   const letter = key.toLowerCase();
   if (event.shiftKey && rows.length && (letter === "n" || letter === "p")) {
     event.preventDefault();
     move(letter === "n" ? 1 : -1);
-  } else if (!event.shiftKey && (letter === "k" || (key === " " && !target.closest("button, a")))) {
+  } else if (!event.shiftKey && (letter === "k" || (key === " " && !target.closest("button, a, audio, video")))) {
     event.preventDefault();
     if (source.media.paused) {
       attemptPlay(source);
