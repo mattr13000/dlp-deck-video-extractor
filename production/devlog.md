@@ -3,6 +3,11 @@
 Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-5 (Return JSON errors from every API route)
+- What: Keep the real reason in unexpected errors and print their trace in the console.
+- Why: The review found that a generic message hid useful causes, such as a disconnected output drive.
+- Next: None.
+
+## APP-5 (Return JSON errors from every API route)
 - What: Return JSON for unexpected API failures and invalid POST bodies, including on shared LocalServer routes. Close interrupted responses and connections with unread POST data.
 - Why: Give the page readable errors without exposing exception details or appending JSON to a file or event stream.
 - Next: None.

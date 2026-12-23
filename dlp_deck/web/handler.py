@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import traceback
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from dlp_deck.core.errors import AppError
+from dlp_deck.core.errors import AppError, clean_error
 from dlp_deck.core.i18n import OS_LANG, msg
 from dlp_deck.core.settings import LANGS
 from dlp_deck.files.access import is_servable
@@ -94,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             yield
         except Exception as exc:
+            if not isinstance(exc, (AppError, ConnectionError)):
+                traceback.print_exc()   # the page only gets the message
             if self._headers_started:
                 self.close_connection = True
                 return
@@ -102,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(exc, AppError):
                     self._error(exc.key, exc.status, **exc.kw)
                 else:
-                    self._send_json({"error": "Internal server error"}, 500)
+                    self._send_json({"error": clean_error(exc) or type(exc).__name__}, 500)
             except ConnectionError:
                 self.close_connection = True
 

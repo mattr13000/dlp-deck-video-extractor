@@ -7,7 +7,7 @@ import unittest
 from http.client import HTTPConnection
 from http.server import HTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from localserver import LocalServer
@@ -19,6 +19,9 @@ class KeepAliveHandler(handler.Handler):
 
 
 class WebApiTests(unittest.TestCase):
+    def setUp(self):
+        self.console = self.enterContext(patch.object(handler.traceback, "print_exc"))
+
     def shared_server(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         shared = LocalServer("test", Path(folder), 0)
@@ -61,17 +64,22 @@ class WebApiTests(unittest.TestCase):
 
         return self.exchange(client)
 
-    def test_unexpected_api_failure_returns_safe_json(self):
-        with patch.dict(handler.routes.GET_ROUTES, {
-            "/api/status": lambda query: Path("private-test-folder/missing").read_bytes(),
-        }):
-            status, content_type, body = self.request("GET", "/api/status")
-        self.assertEqual(status, 500)
-        self.assertTrue(content_type.startswith("application/json"))
-        self.assertEqual(set(body), {"error"})
-        self.assertTrue(body["error"])
-        self.assertNotIn("private-test-folder", body["error"])
-        self.assertNotIn("Traceback", body["error"])
+    def test_unexpected_api_failure_reports_its_reason(self):
+        failure = OSError("The output drive is not connected")
+        with (
+            patch.dict(handler.routes.GET_ROUTES, {"/api/status": Mock(side_effect=failure)}),
+            patch.dict(handler.routes.POST_ROUTES, {"/api/open": Mock(side_effect=failure)}),
+        ):
+            for method, path, sent in (("GET", "/api/status", None), ("POST", "/api/open", b"{}")):
+                with self.subTest(method=method):
+                    self.console.reset_mock()
+                    status, content_type, body = self.request(
+                        method, path, sent, {"Content-Type": "application/json"},
+                    )
+                    self.assertEqual(status, 500)
+                    self.assertTrue(content_type.startswith("application/json"))
+                    self.assertEqual(body, {"error": str(failure)})
+                    self.console.assert_called_once()
 
     def test_invalid_json_bodies_return_bad_content_type(self):
         for body in (b"[]", b"null", b"42", b"true", b'"text"', b"{", b"\xff"):
@@ -142,13 +150,13 @@ class WebApiTests(unittest.TestCase):
             self.assertEqual((status, result), (200, {"ok": True}))
             self.assertEqual(shared.page_busy, busy)
 
-    def test_shared_get_failure_before_headers_returns_safe_json(self):
+    def test_shared_get_failure_before_headers_returns_json(self):
         shared = self.shared_server()
-        with patch.object(shared, "health", side_effect=RuntimeError("private-test-folder")):
+        with patch.object(shared, "health", side_effect=RuntimeError("health failed")):
             status, content_type, body = self.request("GET", "/api/health")
         self.assertEqual(status, 500)
         self.assertTrue(content_type.startswith("application/json"))
-        self.assertNotIn("private-test-folder", body["error"])
+        self.assertEqual(body, {"error": "health failed"})
 
     def test_shared_events_failure_does_not_append_json(self):
         shared = self.shared_server()
