@@ -6,6 +6,7 @@ import { initDownload } from "./features/download.js";
 import { initFilename } from "./features/filename.js";
 import { initFiles } from "./features/files.js";
 import { initHistory } from "./features/history.js";
+import { initLibrary } from "./features/library.js";
 import { initInstaller } from "./features/installer.js";
 import { loadPrefs, migrateOldSettings } from "./features/prefs.js";
 import { initQueue } from "./features/queue.js";
@@ -26,6 +27,7 @@ initDownload();
 initQueue();
 initHistory();
 initFiles();
+initLibrary();
 initTabs();
 
 migrateOldSettings();

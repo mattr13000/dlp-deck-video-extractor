@@ -48,6 +48,10 @@ MESSAGES = {
     "missing_url": {"en": "Missing URL", "fr": "URL manquante"},
     "already_running": {"en": "Already downloading", "fr": "Déjà en cours de téléchargement"},
     "unknown_job": {"en": "Unknown task", "fr": "Tâche inconnue"},
+    "library_unavailable": {"en": "The output folder is missing or unreadable.",
+                            "fr": "Le dossier de sortie est introuvable ou illisible."},
+    "library_preview_busy": {"en": "Preview generation is busy.", "fr": "Les aperçus sont en cours de génération."},
+    "library_preview_missing": {"en": "No preview is available.", "fr": "Aucun aperçu disponible."},
     "file_not_found": {"en": "File not found or not allowed", "fr": "Fichier introuvable ou non autorisé"},
     "invalid_name": {"en": "Invalid name", "fr": "Nom invalide"},
     "name_taken": {"en": "A file with this name already exists", "fr": "Un fichier porte déjà ce nom"},
@@ -61,7 +65,7 @@ MESSAGES = {
     "invalid_browser": {"en": "Unknown browser", "fr": "Navigateur inconnu"},
     "ytdlp_busy": {
         "en": "yt-dlp is in use or already updating. Try again when it is idle.",
-        "fr": "yt-dlp est en cours d’utilisation ou de mise à jour. Réessayez quand il sera disponible.",
+        "fr": "yt-dlp est en cours d’utilisation ou de mise à jour. Réessaie quand il sera disponible.",
     },
     # console
     "ready": {"en": "dlp-deck ready at {url}", "fr": "dlp-deck prêt sur {url}"},

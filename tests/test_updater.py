@@ -112,7 +112,7 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(msg("ytdlp_busy", "en"),
                          "yt-dlp is in use or already updating. Try again when it is idle.")
         self.assertEqual(msg("ytdlp_busy", "fr"),
-                         "yt-dlp est en cours d’utilisation ou de mise à jour. Réessayez quand il sera disponible.")
+                         "yt-dlp est en cours d’utilisation ou de mise à jour. Réessaie quand il sera disponible.")
 
     def test_unexpected_failure_reopens_the_gate(self):
         self.pip.side_effect = RuntimeError("unexpected")

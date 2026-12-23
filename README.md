@@ -66,6 +66,12 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 - Output in `~/Downloads/dlp-deck/Videos` and `.../Music` (`Vidéos` / `Musique` on a French system). The folder can be changed in the settings.
 - The UI works offline: no CDN, no external fonts, no telemetry. Only the downloads and the daily version check need the network (`git ls-remote` on the repository, or the GitHub API for a ZIP copy; silent when offline).
 
+## Library
+
+The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Click a card to play the file in the browser; Rename, Save and Show work as in the queue. What can be played depends on the browser's codecs.
+
+Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards only and kept in `data/library/`; previews unused for a week are deleted.
+
 ## Automatic recovery
 
 Every failure is sorted into a class from the yt-dlp exception (HTTP status, error type), then the next useful fix for that class is tried:
@@ -167,6 +173,8 @@ const jobs = await fetch("http://127.0.0.1:8765/api/jobs").then(r => r.json());
 | POST | `/api/jobs/<id>/discard` | delete its partial files and its card → `{ok, freed}` |
 | POST | `/api/rename` | `{path, name}` → rename a downloaded file |
 | GET | `/api/history` | history |
+| GET | `/api/library` | playable files of the output folder: `[{path, name, kind, size, modified, version, duration}]` (bytes, Unix seconds, seconds or null) |
+| GET | `/api/library/thumbnail?path=...` | JPEG preview of a listed file; 404 without one, 503 while others are being made |
 | POST | `/api/config` | any of `{output_dir, auto_update, auto_cookies, cookies_browser}` |
 | POST | `/api/sites/clear` | forget the fixes remembered per site |
 | POST | `/api/update` | yt-dlp nightly + extras, hot reload when idle → `{ok, changed, reloaded, restart}`; HTTP 409 if busy |
@@ -208,21 +216,22 @@ dlp_deck/
   recovery/                automatic fixes: plan.py (what to try per error class), classify.py, strategy.py,
                            browsers.py, site_memory.py, updater.py (nightly + hot reload), engine.py (retry loop)
   files/                   naming.py (sanitize, suggest, no overwrite), access.py (what may be served), rename.py
+  library/                 file scan of the Library tab, cache.py (previews and durations, made with ffmpeg)
   dependencies/            installers.json (commands per OS), installer.py, js_runtimes.py (Deno / Node 22+)
   web/                     handler.py (HTTP), routes.py (the API, route by route), security.py (Host / Origin),
                            static_files.py (UI files, downloads with Range), status.py (/api/status, /api/config)
 static/
   index.html               page structure only
-  css/                     one stylesheet per area (base, controls, header, composer, tabs, jobs, settings, dialogs, toast)
+  css/                     one stylesheet per area (base, controls, header, composer, tabs, jobs, library, settings, dialogs, toast)
   js/main.js               wires every feature, then starts
   js/core/                 dom, api, format, toast, shared state
   js/i18n/                 i18n.js (t(), language switch), en.js, fr.js
-  js/features/             one module per feature: analysis, filename, download, queue, history, files (player, rename),
+  js/features/             one module per feature: analysis, filename, download, queue, history, library, files (player, rename),
                            status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
 site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
 tests/                     unit tests (python -m unittest discover -s tests -t .)
 start.sh / start.bat       launchers for macOS / Linux and Windows
-data/                      config.json, history.json, sites.json, update.json, update_check.json, pending.json (git-ignored)
+data/                      config.json, history.json, sites.json, update.json, update_check.json, pending.json, library/ (git-ignored)
 ```
 
 ## License

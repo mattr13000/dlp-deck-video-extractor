@@ -48,3 +48,14 @@ AUDIO_QUALITIES = ["0", "320", "256", "192", "128"]
 # ── platform ──
 OS_KEY = "windows" if sys.platform.startswith("win") else "darwin" if sys.platform == "darwin" else "linux"
 LANGS = ("en", "fr")
+
+# Library previews
+LIBRARY_CACHE_DIR = DATA_DIR / "library"
+LIBRARY_CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
+LIBRARY_CACHE_SWEEP_SECONDS = 60 * 60
+LIBRARY_DURATION_LIMIT = 8192
+LIBRARY_TOOL_TIMEOUT_SECONDS = 10
+LIBRARY_TOOL_WORKERS = 2
+LIBRARY_THUMBNAIL_WIDTH = 384
+LIBRARY_FRAME_POSITION = 0.1       # share of the video, when it has no embedded cover
+LIBRARY_FRAME_MAX_SECONDS = 30

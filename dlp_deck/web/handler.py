@@ -13,6 +13,7 @@ from dlp_deck.core.errors import AppError, clean_error
 from dlp_deck.core.i18n import OS_LANG, msg
 from dlp_deck.core.settings import LANGS, MAX_BODY
 from dlp_deck.files.access import is_servable
+from dlp_deck.library import cache, media_kind
 from dlp_deck.web import routes, security, static_files
 
 SHARED_POST_ROUTES = {"/api/busy", "/api/restart", "/api/shutdown"}
@@ -52,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             url = urlparse(self.path)
             if url.path in routes.GET_ROUTES:
                 return self._answer(routes.GET_ROUTES[url.path](parse_qs(url.query)))
+            if url.path == "/api/library/thumbnail":
+                return self._send_thumbnail(parse_qs(url.query))
             if url.path == "/file":
                 return self._send_download(parse_qs(url.query))
             if path := static_files.ui_file(url.path):
@@ -169,6 +172,29 @@ class Handler(BaseHTTPRequestHandler):
         self._cors()
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_thumbnail(self, query: dict) -> None:
+        raw = query.get("path", [""])[0]
+        if not raw:
+            raise AppError("file_not_found", 404)
+        try:
+            requested = Path(raw)
+            path = requested.resolve(strict=True)
+            permitted = media_kind(requested) and media_kind(path) and is_servable(requested)
+        except (OSError, ValueError, RuntimeError):
+            permitted = False
+        if not permitted:
+            raise AppError("file_not_found", 404)
+        image = cache.thumbnail(path)
+        if image is None:
+            raise AppError("library_preview_missing", 404)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(image)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(image)
 
     def _send_download(self, query: dict) -> None:
         """GET /file?path=…[&dl=1]: only files from the output folder or the history."""

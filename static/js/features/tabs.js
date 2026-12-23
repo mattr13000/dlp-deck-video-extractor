@@ -1,9 +1,10 @@
-// Queue / History / Settings tabs.
+// Activate application tabs with the pointer or keyboard.
 import { $, $$ } from "../core/dom.js";
 import { refreshHistory } from "./history.js";
+import { refreshLibrary } from "./library.js";
 import { refreshStatus } from "./status.js";
 
-const TABS = ["queue", "history", "settings"];
+const TABS = ["queue", "history", "library", "settings"];
 
 export function tabForKey(name, key) {
   const index = TABS.indexOf(name);
@@ -25,6 +26,7 @@ export function showTab(name) {
   for (const tab of TABS) $("#tab-" + tab).hidden = tab !== name;
   if (focusInTabs) $("#select-" + name).focus();
   if (name === "history") refreshHistory();
+  if (name === "library") refreshLibrary();
   if (name === "settings") refreshStatus();
 }
 

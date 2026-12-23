@@ -2,6 +2,16 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-15 (Browse downloaded files in a Library tab)
+- What: Preview the embedded cover or a later frame, list cloud-synced files, and keep the cards during a short server cut.
+- Why: The review found black previews, files that OneDrive could hide from the list, and a grid emptied by any passing error.
+- Next: None.
+
+## APP-15 (Browse downloaded files in a Library tab)
+- What: Browse and play local media with previews, duration, dates, and file actions.
+- Why: Make downloaded media accessible independently of download history.
+- Next: Verify the remaining acceptance items.
+
 ## APP-10 (Run the checks on GitHub)
 - What: Run the default checks, now including lint, on Windows and Linux for each push and pull request to dev. Leave .github/ out of releases.
 - Why: Show broken changes before they reach a release, on systems the maintainer does not use.
