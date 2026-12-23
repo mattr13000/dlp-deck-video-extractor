@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-4 (Remove local paths from copied error reports)
+- What: Replace local paths in copied errors, attempts and logs with [local path].
+- Why: Let users share diagnostic reports without exposing local folder names.
+- Next: None.
+
 ## APP-1 (Make the harness checks cover this app)
 - What: Run Python and UI tests by default, scan static assets with both linters, and record the desktop-only target.
 - Why: Give later tickets checks that cover the app's Python and browser code.
