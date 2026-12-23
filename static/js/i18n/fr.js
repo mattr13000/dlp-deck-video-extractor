@@ -18,7 +18,7 @@ export default {
   to_start: "pour lancer", analyze: "Analyser", analyzing: "Analyse…", download: "Télécharger",
   tab_library: "Bibliothèque",
   library_loading: "Chargement de la bibliothèque…",
-  library_empty: "Téléchargez un fichier ou ajoutez un média au dossier de sortie.",
+  library_empty: "Bibliothèque vide. Télécharge un fichier ou ajoute un média au dossier de sortie.",
   library_unavailable: "Le dossier de sortie est introuvable ou illisible.",
   library_error: "Impossible de charger la bibliothèque.",
   library_count: n => `${n} fichiers dans la bibliothèque`,

@@ -18,7 +18,7 @@ export default {
   to_start: "to start", analyze: "Analyze", analyzing: "Analyzing…", download: "Download",
   tab_library: "Library",
   library_loading: "Loading library…",
-  library_empty: "Download a file or add media to the output folder.",
+  library_empty: "The library is empty. Download a file or add media to the output folder.",
   library_unavailable: "The output folder is missing or unreadable.",
   library_error: "Could not load the library.",
   library_count: n => `${n} files in the library`,

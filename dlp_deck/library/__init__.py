@@ -8,6 +8,7 @@ from dlp_deck.core.settings import TMP_NAME
 from dlp_deck.library import cache
 
 VIDEO = {".mp4", ".mkv", ".webm", ".mov"}
+JUNCTION = 0xA0000003   # Windows IO_REPARSE_TAG_MOUNT_POINT
 AUDIO = {".mp3", ".m4a", ".opus", ".ogg", ".flac", ".wav", ".aac"}
 
 
@@ -33,7 +34,8 @@ def _scan(root):
                 for entry in entries:
                     try:
                         info = entry.stat(follow_symlinks=False)
-                        if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                        # Junctions look like folders. Other reparse points can be plain cloud files.
+                        if getattr(info, "st_reparse_tag", 0) == JUNCTION:
                             continue
                         path = Path(entry.path)
                         if stat.S_ISDIR(info.st_mode) and entry.name.lower() != TMP_NAME:

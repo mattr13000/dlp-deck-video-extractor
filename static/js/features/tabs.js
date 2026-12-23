@@ -1,9 +1,8 @@
 // Activate application tabs with the pointer or keyboard.
 import { $, $$ } from "../core/dom.js";
 import { refreshHistory } from "./history.js";
-import { refreshStatus } from "./status.js";
-
 import { refreshLibrary } from "./library.js";
+import { refreshStatus } from "./status.js";
 
 const TABS = ["queue", "history", "library", "settings"];
 

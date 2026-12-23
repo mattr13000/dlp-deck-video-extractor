@@ -124,8 +124,9 @@ export function refreshLibrary() {
       render(items);
       announce(items.length ? "" : "library_empty");
     }).catch(error => {
-      render([]);
-      announce(error.data?.code === "library_unavailable" ? "library_unavailable" : "library_error");
+      const unavailable = error.data?.code === "library_unavailable";
+      if (unavailable) render([]);   // keep the cards during a short server cut
+      announce(unavailable ? "library_unavailable" : "library_error");
     }).finally(() => { listRequest = null; });
   }
   return listRequest;
@@ -142,7 +143,7 @@ export function initLibrary() {
     }
     loadPreview();
   });
-  setInterval(refreshLibrary, 2500);
+  setInterval(() => { if (!document.hidden) refreshLibrary(); }, 2500);
   onRenamed(async () => {
     await listRequest;
     await refreshLibrary();
