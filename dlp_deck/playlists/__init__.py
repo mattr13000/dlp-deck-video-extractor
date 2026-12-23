@@ -6,6 +6,7 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from unicodedata import category
 from uuid import uuid4
 
 from dlp_deck.core.errors import AppError
@@ -45,9 +46,15 @@ def _valid(playlist):
     return (isinstance(playlist, dict) and _id(playlist.get("id"))
             and _text(playlist.get("name"), MAX_NAME) and playlist["name"] == playlist["name"].strip()
             and all(_text(playlist.get(key), 64) for key in ("created", "updated"))
+            and ("source" not in playlist or _valid_source(playlist["source"]))
             and isinstance(playlist.get("paths"), list)
             and all(_path(path) for path in playlist["paths"])
             and len({path_key(path) for path in playlist["paths"]}) == len(playlist["paths"]))
+
+
+def _valid_source(source):
+    return (isinstance(source, list) and len(source) in (1, 2)
+            and all(isinstance(part, str) and _text(part, len(part)) for part in source))
 
 
 def _read():
@@ -160,6 +167,47 @@ def mutate(body):
         playlist["updated"] = _now()
         _save(playlists)
         return {"id": playlist["id"]}
+
+
+def _import_name(title, playlists):
+    name = "".join(c for c in title if category(c) not in {"Cc", "Cs"}).strip()
+    name = name[:MAX_NAME].rstrip() or "Playlist"
+    used = {p["name"].casefold() for p in playlists}
+    candidate, number = name, 2
+    while candidate.casefold() in used:
+        suffix = f" ({number})"
+        candidate = name[:MAX_NAME - len(suffix)].rstrip() + suffix
+        number += 1
+    return candidate
+
+
+def import_download(info, url, files):
+    """Append completed media in extractor order, after the job enters history."""
+    extractor = info.get("extractor_key") or info.get("extractor")
+    source = [extractor, info.get("id")]
+    if not _valid_source(source):
+        source = [info.get("webpage_url")]
+    if not _valid_source(source):
+        source = [url]
+    with STATE.lock:
+        paths = {}
+        for path in files:
+            if _path(path) and _servable(path):
+                paths.setdefault(path_key(path), path)
+        if not paths:
+            return
+        playlists = _read()
+        playlist = next((p for p in playlists if p.get("source") == source), None)
+        if playlist is None:
+            name = _import_name(info.get("title") or "", playlists)
+            playlist = {"id": uuid4().hex, "name": name, "created": _now(), "paths": [], "source": source}
+            playlists.append(playlist)
+        existing = {path_key(path) for path in playlist["paths"]}
+        added = [path for key, path in paths.items() if key not in existing]
+        if added:
+            playlist["paths"].extend(added)
+            playlist["updated"] = _now()
+            _save(playlists)
 
 
 def follow_rename(old, new):

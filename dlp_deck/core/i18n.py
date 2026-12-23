@@ -67,6 +67,8 @@ MESSAGES = {
         "en": "yt-dlp is in use or already updating. Try again when it is idle.",
         "fr": "yt-dlp est en cours d’utilisation ou de mise à jour. Réessaie quand il sera disponible.",
     },
+    "playlist_import_failed": {"en": "The download finished, but the playlist couldn’t be saved.",
+                               "fr": "Ton téléchargement est terminé, mais la playlist n’a pas pu être enregistrée."},
     "playlist_request": {"en": "Invalid playlist request.", "fr": "Demande de playlist invalide."},
     "playlist_invalid_name": {"en": "Enter a playlist name of up to 120 characters.",
                       "fr": "Entre un nom de playlist de 120 caractères maximum."},

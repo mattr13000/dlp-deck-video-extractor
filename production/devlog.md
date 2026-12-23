@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-20 (Create a playlist from a downloaded playlist)
+- What: Save completed whole-playlist downloads in the Library and append new files on repeat downloads.
+- Why: Make a downloaded playlist ready to play in source order while keeping later edits.
+- Next: None.
+
 ## APP-19 (Create and play playlists)
 - What: Restore lost accents and quotes in playlist texts, confirm each added file, and name the file to repair when playlists cannot be read.
 - Why: The review found question marks in place of characters, and adding a file gave no visible result.

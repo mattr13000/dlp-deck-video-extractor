@@ -104,6 +104,8 @@ function jobCard(j) {
   const errHtml = j.error_class
     ? errorClassHtml(j.error_class, j.error_status, j.error)
     : errText ? `<div class="err">${esc(errText)}</div>` : "";
+  const warning = j.warning === "playlist_import_failed"
+    ? `<div class="err">${esc(t("playlist_import_failed"))}</div>` : "";
   const stopped = j.status === "interrupted" && j.interrupted === "stopped"
     ? `<div class="hint" style="margin-top:4px">${esc(t("stopped_hint"))}</div>` : "";
   const recov = j.recovery && running ? `<div class="recov">${esc(recoveryText(j.recovery))}</div>` : "";
@@ -130,7 +132,7 @@ function jobCard(j) {
       ? `<div class="bar ${indet ? "indet" : ""} ${cancelling ? "cancelling" : ""}">`
         + `<i style="width:${j.progress || 0}%"></i></div>` : ""}
     <div class="sub" style="margin-top:6px">${sub.map(esc).join("<span>·</span>")}</div>
-    ${stopped}${recov}${errHtml}${fixed}
+    ${stopped}${recov}${errHtml}${warning}${fixed}
     ${j.files?.length ? `<div class="files">${j.files.map(f => fileRow(f)).join("")}</div>` : ""}
     ${atts}${logs}
   </div>`;
