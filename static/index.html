@@ -123,7 +123,26 @@
   </section>
 
   <section id="tab-library" role="tabpanel" aria-labelledby="select-library" tabindex="0" hidden>
-    <p id="library-status" class="empty" role="status"></p>
+    <div class="row library-controls">
+      <label class="field"><span data-i18n="library_search"></span>
+        <input id="library-search" type="text"></label>
+      <label class="field"><span data-i18n="library_sort"></span>
+        <select id="library-sort">
+          <option value="newest" data-i18n="library_newest"></option>
+          <option value="oldest" data-i18n="library_oldest"></option>
+          <option value="title" data-i18n="library_title"></option>
+          <option value="shortest" data-i18n="library_shortest"></option>
+          <option value="longest" data-i18n="library_longest"></option>
+        </select></label>
+      <label class="field"><span data-i18n="library_filter"></span>
+        <select id="library-filter">
+          <option value="all" data-i18n="library_all"></option>
+          <option value="video" data-i18n="library_video"></option>
+          <option value="audio" data-i18n="library_audio"></option>
+        </select></label>
+    </div>
+    <p id="library-status" class="empty" role="status" aria-atomic="true"></p>
+    <button id="library-clear" class="btn library-clear" type="button" data-i18n="library_clear" hidden></button>
     <div id="library-cards" class="library-grid"></div>
   </section>
 

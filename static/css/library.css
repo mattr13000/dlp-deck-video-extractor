@@ -1,4 +1,8 @@
 /* Library cards use the existing job panel and action controls. */
+.library-controls { align-items: end; margin-bottom: 12px; }
+.library-controls .field { min-width: 0; max-width: 100%; }
+.library-controls input, .library-controls select { min-width: 0; max-width: 100%; }
+.library-clear { margin-bottom: 12px; }
 .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .library-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .library-play { display: grid; gap: 8px; width: 100%; color: inherit; font: inherit; text-align: start;
