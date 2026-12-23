@@ -2,6 +2,36 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-7 (Bring the JavaScript up to the style rules)
+- What: Split dense statements, translations and render expressions into readable JavaScript.
+- Why: Meet the harness style rules while preserving output and behavior.
+- Next: None.
+
+## APP-5 (Return JSON errors from every API route)
+- What: Keep the real reason in unexpected errors and print their trace in the console.
+- Why: The review found that a generic message hid useful causes, such as a disconnected output drive.
+- Next: None.
+
+## APP-5 (Return JSON errors from every API route)
+- What: Return JSON for unexpected API failures and invalid POST bodies, including on shared LocalServer routes. Close interrupted responses and connections with unread POST data.
+- Why: Give the page readable errors without exposing exception details or appending JSON to a file or event stream.
+- Next: None.
+
+## APP-6 (Move color literals into design tokens)
+- What: Use shared design tokens for the remaining hex colors in component stylesheets.
+- Why: Keep color values in one place while preserving the interface colors.
+- Next: None.
+
+## APP-4 (Remove local paths from copied error reports)
+- What: Also redact Windows extended-length paths that start with \\?\ or \\.\.
+- Why: The review found that the drive and user folder after this prefix stayed in the report.
+- Next: None.
+
+## APP-4 (Remove local paths from copied error reports)
+- What: Replace local paths in copied errors, attempts and logs with [local path].
+- Why: Let users share diagnostic reports without exposing local folder names.
+- Next: None.
+
 ## APP-2 (Never run the same download twice)
 - What: Reserve a link and mode atomically and allow only the current queued run to start.
 - Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.

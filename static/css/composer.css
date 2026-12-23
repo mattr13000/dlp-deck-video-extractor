@@ -14,7 +14,7 @@
 .namebox .ext { font-family: var(--mono); font-size: 14px; color: var(--muted); padding-right: 6px; }
 .namebox .btn { border: 0; margin-right: 3px; }
 
-.probe-err { margin-top: 14px; padding: 12px; border: 1px solid #5a2c33; background: #22121580; border-radius: 10px; }
+.probe-err { margin-top: 14px; padding: 12px; border: 1px solid var(--error-border); background: var(--error-surface); border-radius: 10px; }
 .probe-err strong { color: var(--err); font-weight: 600; }
 .probe-err .hint { margin-top: 6px; }
 .probe-err .head { display: flex; gap: 10px; align-items: flex-start; }

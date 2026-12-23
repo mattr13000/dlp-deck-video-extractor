@@ -7,6 +7,10 @@ export async function api(path, body) {
     headers: { "Content-Type": "application/json", "X-Lang": lang } });
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const err = new Error(data.error || `Error ${res.status}`); err.data = data; throw err; }
+  if (!res.ok) {
+    const err = new Error(data.error || `Error ${res.status}`);
+    err.data = data;
+    throw err;
+  }
   return data;
 }

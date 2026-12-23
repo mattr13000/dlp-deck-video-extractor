@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import traceback
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +16,7 @@ from dlp_deck.files.access import is_servable
 from dlp_deck.web import routes, security, static_files
 
 MAX_BODY = 1_000_000
+SHARED_POST_ROUTES = {"/api/busy", "/api/restart", "/api/shutdown"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,32 +47,68 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if not self._guard() or (self.ls and self.ls.route(self)):
-            return
-        url = urlparse(self.path)
-        if url.path in routes.GET_ROUTES:
-            return self._answer(routes.GET_ROUTES[url.path](parse_qs(url.query)))
-        if url.path == "/file":
-            return self._send_download(parse_qs(url.query))
-        if path := static_files.ui_file(url.path):
-            return static_files.send_ui_file(self, path)
-        self._error("not_found", 404)
+        with self._handle_route_errors():
+            if not self._guard() or (self.ls and self.ls.route(self)):
+                return
+            url = urlparse(self.path)
+            if url.path in routes.GET_ROUTES:
+                return self._answer(routes.GET_ROUTES[url.path](parse_qs(url.query)))
+            if url.path == "/file":
+                return self._send_download(parse_qs(url.query))
+            if path := static_files.ui_file(url.path):
+                return static_files.send_ui_file(self, path)
+            self._error("not_found", 404)
 
     def do_POST(self):
-        if not self._guard() or (self.ls and self.ls.route(self)):
-            return
-        try:
+        self._post_body_unread = True
+        with self._handle_route_errors():
+            if not self._guard():
+                return
+            shared_route = self.ls and self.path.split("?", 1)[0] in SHARED_POST_ROUTES
+            if "application/json" not in (self.headers.get("Content-Type") or ""):
+                if shared_route:
+                    return self.ls.route(self)
+                raise AppError("bad_content_type")
+            raw, body = self._body()
+            if self.ls and self._delegate_post(raw):
+                return
             fn = routes.find_post(urlparse(self.path).path)
-            body = self._body()
             if fn is None:
                 raise AppError("not_found", 404)
             self._answer(fn(body))
-        except AppError as exc:
-            self._error(exc.key, exc.status, **exc.kw)
-        except Exception as exc:
-            self._send_json({"error": clean_error(exc)}, 500)
+
+    def handle_one_request(self):
+        self._headers_started = False
+        self._post_body_unread = False
+        super().handle_one_request()
+
+    def end_headers(self):
+        if self._post_body_unread:
+            self.send_header("Connection", "close")
+        # A failed write can still have sent part of the header block.
+        self._headers_started = True
+        super().end_headers()
 
     # ── helpers ──
+    @contextmanager
+    def _handle_route_errors(self):
+        try:
+            yield
+        except Exception as exc:
+            if not isinstance(exc, (AppError, ConnectionError)):
+                traceback.print_exc()   # the page only gets the message
+            if self._headers_started:
+                self.close_connection = True
+                return
+            self._headers_buffer = []
+            try:
+                if isinstance(exc, AppError):
+                    self._error(exc.key, exc.status, **exc.kw)
+                else:
+                    self._send_json({"error": clean_error(exc) or type(exc).__name__}, 500)
+            except ConnectionError:
+                self.close_connection = True
+
     def _guard(self) -> bool:
         refused = security.check(self.headers, self.port, self.extra_origins)
         if refused:
@@ -81,16 +121,38 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
 
-    def _body(self) -> dict:
-        if "application/json" not in (self.headers.get("Content-Type") or ""):
+    def _body(self) -> tuple[bytes, dict]:
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        length_text = lengths[0].strip()
+        if (self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1
+                or not length_text.isascii() or not length_text.isdecimal()):
             raise AppError("bad_content_type")
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        digits = length_text.lstrip("0") or "0"
+        limit = str(MAX_BODY)
+        if (len(digits), digits) > (len(limit), limit):
             raise AppError("too_large", 413)
-        try:
-            return json.loads(self.rfile.read(length) or b"{}")
-        except json.JSONDecodeError:
+        length = int(digits)
+        raw = self.rfile.read(length)
+        if len(raw) != length:
             raise AppError("bad_content_type")
+        self._post_body_unread = False
+        try:
+            body = json.loads(raw or b"{}")
+        except (ValueError, RecursionError):
+            raise AppError("bad_content_type") from None
+        if not isinstance(body, dict):
+            raise AppError("bad_content_type")
+        return raw, body
+
+    def _delegate_post(self, raw: bytes) -> bool:
+        # LocalServer reads its own body. Replay only the bytes for this request.
+        stream = self.rfile
+        with BytesIO(raw) as replay:
+            self.rfile = replay
+            try:
+                return self.ls.route(self)
+            finally:
+                self.rfile = stream
 
     def _answer(self, result) -> None:
         data, status = result if isinstance(result, tuple) else (result, 200)
