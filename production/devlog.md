@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-2 (Never run the same download twice)
+- What: Reserve a link and mode atomically and allow only the current queued run to start.
+- Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.
+- Next: None.
+
 ## APP-1 (Make the harness checks cover this app)
 - What: Run Python and UI tests by default, scan static assets with both linters, and record the desktop-only target.
 - Why: Give later tickets checks that cover the app's Python and browser code.

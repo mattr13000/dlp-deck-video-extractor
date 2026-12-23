@@ -5,6 +5,7 @@ import os
 import shutil
 import time
 from pathlib import Path
+from threading import Event
 
 from dlp_deck import recovery
 from dlp_deck.core.errors import clean_error
@@ -30,26 +31,30 @@ def collect_files(info: dict | None) -> list[str]:
     return [f for f in dict.fromkeys(files) if os.path.exists(f)]
 
 
-def run_job(job: dict) -> None:
+def run_job(job: dict, cancel: Event) -> None:
     with STATE.slots:
-        if job["_cancel"].is_set():
-            job["status"] = "cancelled"
-            return
         with STATE.lock:
+            if (STATE.jobs.get(job["id"]) is not job or job["_cancel"] is not cancel
+                    or cancel.is_set() or job["status"] != "queued"):
+                return
             job["status"] = "starting"
         try:
             _prepare(job)
             (info, files), strat, _ = RECOVERY.run(job["url"], _attempt_fn(job), on_event=recovery_events(job),
-                                                  cancelled=job["_cancel"].is_set)
-            _succeeded(job, info, files, strat)
+                                                  cancelled=cancel.is_set)
         except RecoveryFailed as exc:
-            _failed(job, exc)
+            with STATE.lock:
+                _failed(job, exc)
+                _finish(job)
         except Exception as exc:  # outside yt-dlp (folder creation…)
             with STATE.lock:
-                job["status"] = "cancelled" if job["_cancel"].is_set() else "error"
+                job["status"] = "cancelled" if cancel.is_set() else "error"
                 job["error"] = clean_error(exc)
-        finally:
-            _finish(job)
+                _finish(job)
+        else:
+            with STATE.lock:
+                _succeeded(job, info, files, strat)
+                _finish(job)
 
 
 def _prepare(job: dict) -> None:
