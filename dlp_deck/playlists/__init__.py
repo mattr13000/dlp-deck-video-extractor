@@ -246,6 +246,19 @@ def import_download(info, url, files):
             _save(playlists)
 
 
+def forget_file(path):
+    """Remove a deleted file from every playlist while the caller holds the state lock."""
+    playlists = _read()
+    changed = False
+    for playlist in playlists:
+        kept = [item for item in playlist["paths"] if path_key(item) != path_key(path)]
+        if len(kept) != len(playlist["paths"]):
+            playlist.update(paths=kept, updated=_now())
+            changed = True
+    if changed:
+        _save(playlists)
+
+
 def follow_rename(old, new):
     """Update matching entries while the caller holds the state lock."""
     playlists = _read()

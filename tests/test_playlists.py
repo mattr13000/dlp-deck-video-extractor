@@ -279,6 +279,32 @@ class PlaylistTests(unittest.TestCase):
         self.clear_history({})
         self.assertEqual([p["items"][0]["path"] for p in self.list_playlists()], [renamed, renamed])
 
+    def test_delete_moves_to_trash_and_leaves_playlists(self):
+        from dlp_deck.files import delete
+        from dlp_deck.web.routes import post_delete
+
+        path, other = self.media("clip.mp4"), self.media("song.mp3")
+        playlist = self.create(path=path)
+        self.mutate(dict(action="add", id=playlist, path=other))
+        with patch.object(delete, "move_to_trash", side_effect=OSError):
+            with self.assertRaises(self.error):
+                post_delete({"path": path})
+        self.assertEqual(len(self.list_playlists()[0]["items"]), 2)
+        outside = self.root / "private.txt"
+        outside.touch()
+        with patch.object(delete, "move_to_trash", side_effect=lambda p: p.unlink()) as trash:
+            for refused in (str(outside), str(self.output), str(self.output / "none.mp4"), "", "clip.mp4"):
+                with self.assertRaises(self.error):
+                    post_delete({"path": refused})
+            trash.assert_not_called()
+            with patch.dict(self.state.jobs, {"1": {"files": [path, other]}}):
+                self.assertEqual(post_delete({"path": path}), {"ok": True})
+                self.assertEqual(self.state.jobs["1"]["files"], [other])
+            self.assertEqual([x["path"] for x in self.list_playlists()[0]["items"]], [other])
+            self.store.write_bytes(b"{broken")
+            self.assertEqual(post_delete({"path": other}), {"ok": True, "warning": "playlist_storage"})
+        self.assertEqual(self.store.read_bytes(), b"{broken")
+
     def test_concurrent_adds_and_invalid_requests(self):
         playlist = self.create()
         paths = [self.media(f"{i}.mp3") for i in range(12)]

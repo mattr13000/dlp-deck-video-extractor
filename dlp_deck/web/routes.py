@@ -17,6 +17,7 @@ from dlp_deck.dependencies.installer import setup_status, start_install
 from dlp_deck.downloads import actions
 from dlp_deck.downloads.job import public
 from dlp_deck.files.access import is_servable
+from dlp_deck.files.delete import delete_file
 from dlp_deck.files.rename import rename_file
 from dlp_deck.library import scan
 from dlp_deck.playlists import list_playlists, mutate
@@ -105,6 +106,11 @@ def post_rename(body):
     return {"path": str(dst), **({"warning": warnings[0]} if warnings else {})}
 
 
+def post_delete(body):
+    warning = delete_file(Path(str(body.get("path", ""))))
+    return {"ok": True, **({"warning": warning} if warning else {})}
+
+
 def post_open(body):
     """Reveal a downloaded file, or open the output folder."""
     target = body.get("path")
@@ -147,6 +153,7 @@ POST_ROUTES = {
     "/api/jobs/clear": post_clear_jobs,
     "/api/history/clear": post_clear_history,
     "/api/rename": post_rename,
+    "/api/delete": post_delete,
     "/api/playlists": mutate,
     "/api/open": post_open,
     "/api/config": update_config,

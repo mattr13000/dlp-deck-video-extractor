@@ -3,7 +3,7 @@ import { api } from "../core/api.js";
 import { $ } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
-import { fileActions, onRenamed } from "./files.js";
+import { onFilesChanged } from "./files.js";
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -114,13 +114,8 @@ function createCard(item) {
     </button>
     <div class="sub"><span data-i18n="library_${item.kind}"></span>
     <span class="library-duration"></span><time></time></div>
-    <div class="library-actions">${fileActions(item.path)}</div>`;
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "btn small";
-  add.dataset.playlistAdd = item.path;
-  add.dataset.i18n = "playlist_add";
-  card.querySelector(".library-actions").append(add);
+    <button type="button" class="btn small ghost library-menu" data-file-menu="${esc(item.path)}"
+      popovertarget="file-menu" aria-haspopup="menu"><span aria-hidden="true">⋮</span></button>`;
   const image = card.querySelector("img");
   return { card, image, item };
 }
@@ -133,6 +128,7 @@ function updateCard(entry, item) {
   time.dateTime = date.toISOString();
   time.textContent = date.toLocaleDateString(lang);
   updateDuration(entry);
+  card.querySelector(".library-menu").setAttribute("aria-label", t("file_options", item.name));
   for (const label of card.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
 }
 
@@ -169,8 +165,7 @@ function reconcile(items) {
       updateCard(replacement, item);
       if (action) {
         const attribute = Object.keys(action.dataset)[0]?.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
-        replacement.card.querySelector(action.tagName === "A" ? "a" : `[data-${attribute}]`)
-          ?.focus({ preventScroll: true });
+        replacement.card.querySelector(`[data-${attribute}]`)?.focus({ preventScroll: true });
       }
       structural = true;
     } else if (entry.item.duration !== item.duration) {
@@ -298,7 +293,7 @@ export function initLibrary() {
   $("#library-cards").addEventListener("pointerleave", applyDeferredOrder);
   $("#library-cards").addEventListener("focusout", () => queueMicrotask(applyDeferredOrder));
   setInterval(() => { if (!document.hidden) refreshLibrary(); }, 2500);
-  onRenamed(async () => {
+  onFilesChanged(async () => {
     await listRequest;
     await refreshLibrary();
   });
