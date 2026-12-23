@@ -15,6 +15,7 @@ from dlp_deck.downloads.options import build_ytdlp_opts, job_dir
 from dlp_deck.downloads.partial_files import drop_pending, make_tmp, save_pending, temp_size
 from dlp_deck.downloads.progress import make_pp_hook, make_progress_hook, recovery_events, reset_attempt
 from dlp_deck.files.naming import unique_stem
+from dlp_deck.playlists import import_download
 from dlp_deck.recovery import RecoveryFailed, ytdlp
 
 
@@ -55,6 +56,18 @@ def run_job(job: dict, cancel: Event) -> None:
             with STATE.lock:
                 _succeeded(job, info, files, strat)
                 _finish(job)
+                _import_playlist(job, info)
+
+
+def _import_playlist(job: dict, info: dict | None) -> None:
+    if job["status"] != "done" or not job["options"].get("playlist"):
+        return
+    try:
+        if info and info.get("_type") == "playlist":
+            import_download(info, job["url"], job["files"])
+    except Exception:
+        # The download and its history are already committed.
+        job["warning"] = "playlist_import_failed"
 
 
 def _prepare(job: dict) -> None:
@@ -92,7 +105,7 @@ def _succeeded(job: dict, info: dict | None, files: list[str], strat) -> None:
     with STATE.lock:
         job["files"], job["steps"], job["recovery"] = files, strat.labels(), None
         if info and info.get("title") and job["title"] == job["url"]:
-            job["title"] = info["title"]
+            job["title"] = info["title"].encode("utf-8", errors="ignore").decode("utf-8")
         if job["_cancel"].is_set():
             job["status"] = "cancelled"
         else:

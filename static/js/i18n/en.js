@@ -1,6 +1,7 @@
 // English strings. Values can be functions for strings with parameters.
 export default {
   playlists: "Playlists",
+  playlist_import_failed: "The download finished, but the playlist couldn’t be saved.",
   playlist_choose: "Playlist",
   playlist_create: "Create playlist",
   playlist_delete: "Delete playlist",

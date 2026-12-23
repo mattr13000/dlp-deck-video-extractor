@@ -1,6 +1,7 @@
 // French strings: same keys as en.js (a missing key falls back to English).
 export default {
   playlists: "Playlists",
+  playlist_import_failed: "Ton téléchargement est terminé, mais la playlist n’a pas pu être enregistrée.",
   playlist_choose: "Playlist",
   playlist_create: "Créer une playlist",
   playlist_delete: "Supprimer la playlist",
