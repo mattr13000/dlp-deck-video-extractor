@@ -284,6 +284,29 @@ class ClaimTest(unittest.TestCase):
 
 
 class UpdateCheckTest(unittest.TestCase):
+    def test_filtered_git_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            origin, clone = Path(d) / "origin", Path(d) / "clone"
+            origin.mkdir()
+            git(origin, "init", "-q", "-b", "main")
+            (origin / "app.py").write_text("old")
+            git(origin, "add", "-A")
+            git(origin, "commit", "-qm", "base")
+            git(d, "clone", "-q", str(origin), str(clone))
+            git(origin, "switch", "-qc", "dev")
+            (origin / "app.py").write_text("new")
+            (origin / "harness").write_text("development only")
+            git(origin, "add", "-A")
+            git(origin, "commit", "-qm", "development")
+            git(origin, "switch", "-q", "main")
+            git(origin, "merge", "--no-ff", "--no-commit", "dev")
+            git(origin, "rm", "-f", "harness")
+            git(origin, "commit", "-qm", "filtered release")
+            git(clone, "fetch", "-q", "origin")
+            self.assertIs(LocalServer("demo", clone, 1)._remote_newer(), True)
+            git(clone, "switch", "-qc", "dev", "origin/dev")
+            self.assertIs(LocalServer("demo", clone, 1)._remote_newer(), False)
+
     def test_git_behind_equal_ahead(self):
         with tempfile.TemporaryDirectory() as d:
             origin, clone = Path(d) / "origin", Path(d) / "clone"

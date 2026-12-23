@@ -9,7 +9,7 @@ Follow `.harness/WORKFLOW.md`. Run the steps in order. Stop and report whenever 
 
 Only when the user explicitly asks for a release. The request covers steps 1 to 7 for that one version. Push and delivery (step 8) need their own explicit approval unless the request named them, as in "release and deploy". Approval for one release does not cover the next.
 
-How it works: each release is a commit `chore: release vX.Y.Z` on `dev` plus an annotated tag `vX.Y.Z` on `main`. `main` moves only by fast-forward to `dev`, so it is always an exact copy of a released `dev` commit. Project-specific parts (version source, changelog file, checks, delivery, rollback) live in `production/release.md`. If it still has "not set" lines, fill them in with the user before step 3.
+Each release starts with a release commit on `dev` and ends with an annotated tag on `main`. With `release.exclude` in `.harness/project.json`, the release command copies the committed `dev` tree, omits the listed paths and preserves both branches as parents of the release commit. Projects without exclusions use a fast-forward. Project-specific steps live in `production/release.md`. Fill in any "not set" lines with the user before step 3.
 
 ## 1. Check the starting point
 
@@ -20,7 +20,7 @@ git fetch origin
 node .harness/run.mjs release
 ```
 
-Skip the fetch when the repository has no remote. The release command is read-only. It refuses with every stop condition it finds: not on `dev`, uncommitted work (it belongs to the user: report it, do not stash it), `dev` behind its upstream, `main` holding commits that are not on `dev`, nothing new since the last tag, or the tag already existing.
+Skip the fetch when the repository has no remote. The release command is read-only without `--apply`. It checks the current branch, working tree, upstream, release history and proposed tag. A filtered release also checks the configured paths on `dev`, the local `main` against its remote-tracking ref, and whether `main` is checked out in any worktree.
 
 ## 2. Choose the version
 
@@ -65,6 +65,16 @@ A `chore` commit needs no devlog entry and no `Task:` line.
 
 ## 7. Move main and tag
 
+For a project with `release.exclude`, stay on `dev` and run:
+
+```sh
+node .harness/run.mjs release --version X.Y.Z --apply
+```
+
+The command updates local `main` and creates the annotated tag in one Git transaction. It keeps `dev` and the working tree in place. Never merge `dev` into `main` or `main` into `dev` by hand on a filtered-release project. A fast-forward from `dev` to the released `main` deletes the excluded paths, and no Git hook runs before it.
+
+For projects without exclusions, use the existing fast-forward workflow:
+
 ```sh
 git switch main
 git merge --ff-only origin/main
@@ -73,7 +83,7 @@ git tag -a vX.Y.Z -m "vX.Y.Z: <short summary>"
 git switch dev
 ```
 
-Skip `origin/main` when there is no remote. Stop if either fast-forward fails: `main` holds commits that are not on `dev`. Switch back to `dev` and report. The user decides how to reconcile them. Stop if the tag already exists.
+Skip `origin/main` when there is no remote. If a fast-forward fails, switch back to `dev` and report. The user decides how to reconcile the branches. Stop if the tag already exists.
 
 ## 8. Push and deliver
 

@@ -1,7 +1,7 @@
-// Read-only release proposal: the start checks and version choice of web-release steps 1 and 2.
-// Never writes, tags, merges, fetches or pushes. Reports every stop condition at once.
-import { spawnSync } from 'node:child_process';
+// Proposes releases and builds configured filtered releases without checking out main.
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { git, gitPosition, gitValue, isInsideGit } from './git.mjs';
@@ -10,6 +10,8 @@ import { loadAll } from './tickets.mjs';
 
 const INTEGRATION_BRANCH = 'dev';
 const RELEASE_BRANCH = 'main';
+const MAIN_REF = 'refs/heads/main';
+const DEV_REF = 'refs/heads/dev';
 const DEVLOG = 'production/devlog.md';
 const RELEASE_SHEET = 'production/release.md';
 const FIRST_VERSION = '0.1.0';
@@ -34,12 +36,70 @@ function refExists(ref) {
   return gitValue(['rev-parse', '--verify', '--quiet', ref]) !== null;
 }
 
-// The newest vX.Y.Z tag reachable from the integration branch, or null before the first release.
-function lastReleaseTag() {
-  const tags = (gitValue(['tag', '--merged', INTEGRATION_BRANCH, '--list', 'v*', '--sort=-v:refname']) ?? '')
+function tagsOn(branch) {
+  return git(['tag', '--merged', branch, '--list', 'v*', '--sort=-v:refname'])
     .split(/\r?\n/)
     .filter((tag) => parseVersion(tag.slice(1)));
-  return tags[0] ?? null;
+}
+
+function lastRelease(filtered) {
+  const branch = filtered && refExists(MAIN_REF) ? MAIN_REF : DEV_REF;
+  const tag = tagsOn(branch)[0] ?? null;
+  if (!tag || !filtered || isAncestor(tag, DEV_REF)) {
+    return { tag, base: tag };
+  }
+  const base = gitValue(['rev-parse', '--verify', '--quiet', `${tag}^2`]);
+  if (!base || !isAncestor(base, DEV_REF)) {
+    throw new Error(`Cannot find the development commit for release ${tag}.`);
+  }
+  return { tag, base };
+}
+
+function exclusions(config) {
+  const paths = config.release?.exclude ?? [];
+  if (!Array.isArray(paths) || paths.some((entry) => typeof entry !== 'string' ||
+      /[\\:\x00-\x1f]/.test(entry) || entry.replace(/\/$/, '').split('/')
+        .some((part) => !part || part === '.' || part === '..'))) {
+    throw new Error('release.exclude must list literal paths relative to the repository root.');
+  }
+  return paths;
+}
+
+function filteredStops(paths, main, dev) {
+  const stops = [];
+  if (!main) {
+    stops.push('A filtered release needs an existing local main branch.');
+  }
+  if (main && git(['rev-list', '--no-merges', main, `^${dev}`]).trim()) {
+    stops.push('main contains non-merge commits missing from dev. Reconcile them before releasing.');
+  } else if (main && !isAncestor(main, dev)) {
+    const source = gitValue(['rev-parse', '--verify', '--quiet', `${main}^2`]);
+    const releaseTag = git(['tag', '--points-at', main, '--list', 'v*'])
+      .split(/\r?\n/).some((tag) => parseVersion(tag.slice(1)));
+    if (!releaseTag || !source || !isAncestor(source, dev)) {
+      stops.push('main has merge work missing from dev and is not at a tagged filtered release.');
+    }
+  }
+  const upstreams = new Set([
+    gitValue(['rev-parse', '--symbolic-full-name', 'main@{upstream}']),
+    refExists('refs/remotes/origin/main') ? 'refs/remotes/origin/main' : null,
+  ]);
+  for (const upstream of upstreams) {
+    if (upstream && (!main || !isAncestor(upstream, main))) {
+      stops.push(`main is behind or has diverged from ${upstream}. Update the local release history first.`);
+    }
+  }
+  if (git(['worktree', 'list', '--porcelain', '-z']).split('\0').includes(`branch ${MAIN_REF}`)) {
+    stops.push('main is checked out in a worktree. Switch that worktree to another branch first.');
+  }
+  for (const entry of paths) {
+    const object = `${dev}:${entry.replace(/\/$/, '')}`;
+    const type = gitValue(['cat-file', '-t', object]);
+    if (!type || (entry.endsWith('/') && type !== 'tree')) {
+      stops.push(`Excluded path ${entry} is missing from dev. Restore it before releasing.`);
+    }
+  }
+  return stops;
 }
 
 // Non-merge commits since the tag, oldest first, as { hash, subject, type, breaking, tasks }.
@@ -102,12 +162,12 @@ function packageVersion() {
   }
 }
 
-function startChecks() {
+function startChecks(paths, main, dev) {
   const stops = [];
   if (gitPosition().Branch !== INTEGRATION_BRANCH) {
     stops.push(`Switch to ${INTEGRATION_BRANCH}: releases start there (now on ${gitPosition().Branch}).`);
   }
-  if (gitValue(['status', '--porcelain']) !== null) {
+  if (gitValue(['--no-optional-locks', 'status', '--porcelain']) !== null) {
     stops.push('The working tree is not clean. Uncommitted work belongs to the user: report it, do not stash it.');
   }
   const upstream = gitValue(['rev-parse', '--abbrev-ref', `${INTEGRATION_BRANCH}@{upstream}`]);
@@ -118,7 +178,9 @@ function startChecks() {
       stops.push(`${INTEGRATION_BRANCH} is behind ${upstream} by ${behind} commit(s)${ahead ? ' and has diverged' : ''}.`);
     }
   }
-  if (refExists(RELEASE_BRANCH) && !isAncestor(RELEASE_BRANCH, INTEGRATION_BRANCH)) {
+  if (paths.length) {
+    stops.push(...filteredStops(paths, main, dev));
+  } else if (main && !isAncestor(main, dev)) {
     stops.push(`${RELEASE_BRANCH} has commits that are not on ${INTEGRATION_BRANCH}: it cannot move by fast-forward. The user decides how to reconcile them.`);
   }
   return stops;
@@ -136,9 +198,19 @@ export function releaseProposal(config, { version: requested } = {}) {
   if (!isInsideGit() || !refExists(INTEGRATION_BRANCH)) {
     throw new Error(`A release needs a Git repository with a ${INTEGRATION_BRANCH} branch.`);
   }
-  const stops = startChecks();
-  const tag = lastReleaseTag();
-  const commits = commitsSince(tag);
+  const paths = exclusions(config);
+  const main = gitValue(['rev-parse', '--verify', '--quiet', MAIN_REF]);
+  const dev = git(['rev-parse', DEV_REF]).trim();
+  const stops = startChecks(paths, main, dev);
+  let previous;
+  try {
+    previous = lastRelease(paths.length > 0);
+  } catch (error) {
+    stops.push(error.message);
+    throw new Error(['Release stopped:', ...stops.map((stop) => `- ${stop}`)].join('\n'));
+  }
+  const { tag, base } = previous;
+  const commits = commitsSince(base);
   if (!commits.length) {
     stops.push(`Nothing new since ${tag}.`);
   }
@@ -171,7 +243,48 @@ export function releaseProposal(config, { version: requested } = {}) {
   if (!fs.existsSync(sheet) || /:\s*not set\s*$/im.test(fs.readFileSync(sheet, 'utf8'))) {
     warnings.push(`${RELEASE_SHEET} is not filled in. Fill it in with the user before step 3.`);
   }
-  return { tag, commits, proposal, devlog: devlogEntriesSince(tag), tickets: ticketNotes(config, commits), warnings };
+  return { tag, commits, proposal, devlog: devlogEntriesSince(base), tickets: ticketNotes(config, commits), warnings, main, dev };
+}
+
+export function applyRelease(config, { version } = {}) {
+  const paths = exclusions(config);
+  if (!paths.length || !version) {
+    throw new Error('The --apply option requires release.exclude and an explicit --version X.Y.Z.');
+  }
+  const { main, dev } = releaseProposal(config, { version });
+  if (main === dev) {
+    throw new Error('Commit the release preparation on dev before applying the filtered release.');
+  }
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-release-'));
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(directory, 'index') };
+  const gitWithInput = (args, input) => execFileSync('git', args, {
+    cwd: ROOT, env, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
+  }).trim();
+
+  try {
+    gitWithInput(['read-tree', dev]);
+    gitWithInput(['--literal-pathspecs', 'rm', '-r', '--cached', '--', ...paths]);
+    const tree = gitWithInput(['write-tree']);
+    const tag = `v${version}`;
+    const commit = git(['commit-tree', tree, '-p', main, '-p', dev, '-m', `chore: release ${tag}`]).trim();
+    const tagger = git(['var', 'GIT_COMMITTER_IDENT']).trim();
+    const annotated = gitWithInput(['mktag'], `object ${commit}\ntype commit\ntag ${tag}\ntagger ${tagger}\n\n${tag}\n`);
+
+    // Check worktree occupancy again immediately before publishing either ref.
+    const stops = startChecks(paths, main, dev);
+    if (stops.length) {
+      throw new Error(['Release stopped:', ...stops.map((stop) => `- ${stop}`)].join('\n'));
+    }
+    gitWithInput(['update-ref', '--stdin'], [
+      `verify ${DEV_REF} ${dev}`,
+      `update ${MAIN_REF} ${commit} ${main}`,
+      `create refs/tags/${tag} ${annotated}`,
+      '',
+    ].join('\n'));
+    return `Released ${tag} locally on main at ${commit}.`;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function formatProposal({ tag, commits, proposal, devlog, tickets, warnings }) {
