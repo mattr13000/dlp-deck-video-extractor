@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-11 (Fill in the release sheet)
+- What: Document versioning, publication, update checks and rollback for ZIP and Git installs.
+- Why: Give maintainers a release procedure and users a way to verify or roll back an update.
+- Next: Create the user changelog during the first approved release.
+
 ## APP-2 (Never run the same download twice)
 - What: Let a finished resume be cleared, copy jobs for the page under the queue lock, and test the remaining queue guarantees, also on Python 3.10.
 - Why: The review found a done card that could not be removed, a rare failed answer on Resume, and tests that missed or could not run some cases.
