@@ -1,11 +1,25 @@
 {
-  "stack": ["Python", "yt-dlp"],
+  "stack": [
+    "Python",
+    "yt-dlp"
+  ],
   "tickets": "local",
   "prefix": "APP",
   "checks": {
-    "test": ["{python}", "-m", "unittest", "discover", "tests"]
+    "test": [
+      "{python}",
+      "-m",
+      "unittest",
+      "discover",
+      "tests"
+    ]
   },
-  "default_checks": ["test"],
-  "orchestration": {},
+  "default_checks": [
+    "test"
+  ],
+  "orchestration": {
+    "worker": "codex gpt-6.2-sol",
+    "reviewer": "claude claude-opus-5-6"
+  },
   "name": "dlp-deck-video-extractor"
 }
