@@ -24,8 +24,25 @@ class YtdlpUpdater:
     def last_auto_update(self) -> float:
         return float(self._read(self.update_file, {}).get("last_auto") or 0)
 
-    def update(self, nightly: bool = True, full: bool = False) -> dict:
+    def update(self, nightly: bool = True, full: bool = False) -> dict | None:
+        """Run a manual update, or return None immediately if yt-dlp is busy."""
+        if not self._update_lock.acquire(blocking=False):
+            return None
+        try:
+            with self._cond:
+                if self._active:
+                    return None
+                self._updating = True
+            try:
+                return self._upgrade(nightly, full)
+            finally:
+                self._finish_update()
+        finally:
+            self._update_lock.release()
+
+    def _upgrade(self, nightly: bool = True, full: bool = False) -> dict:
         """pip upgrade, then hot reload if the version changed.
+        The caller holds the update lock and has closed the gate.
         full=False: yt-dlp + yt-dlp-ejs only, no dependencies (safe while modules are loaded)."""
         before = ytdlp_version()
         if full:
@@ -48,8 +65,7 @@ class YtdlpUpdater:
                 changed = importlib.metadata.version("yt-dlp") != before
             except Exception:
                 changed = False
-            # Reload only when nothing else uses yt-dlp; otherwise a restart picks it up.
-            if changed and self._active == 0:
+            if changed:
                 reloaded = self.reload()
         return {"ok": ok, "changed": changed, "reloaded": reloaded, "before": before, "after": ytdlp_version(),
                 "output": "\n".join(output.splitlines()[-6:])}
@@ -85,13 +101,16 @@ class YtdlpUpdater:
                 self._updating = True
             try:
                 self._write(self.update_file, {"last_auto": time.time()})
-                result = self.update(nightly=True)
+                result = self._upgrade(nightly=True)
                 self._write(self.update_file, {"last_auto": time.time(), "result": result})
             finally:
-                with self._cond:
-                    self._updating = False
-                    self._cond.notify_all()
+                self._finish_update()
             return self.generation != since_generation
+
+    def _finish_update(self) -> None:
+        with self._cond:
+            self._updating = False
+            self._cond.notify_all()
 
     @contextmanager
     def gate(self):

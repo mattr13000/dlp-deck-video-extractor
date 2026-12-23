@@ -120,7 +120,10 @@ class PartialFilesTest(unittest.TestCase):
 
     def wait(self, job, statuses, seconds=40):
         end = time.time() + seconds
-        while time.time() < end and job["status"] not in statuses:
+        while time.time() < end:
+            with self.srv.STATE.lock:   # the status and the cleanup that follows it change together
+                if job["status"] in statuses:
+                    break
             time.sleep(0.1)
         return job["status"]
 

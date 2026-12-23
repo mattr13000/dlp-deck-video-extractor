@@ -59,6 +59,10 @@ MESSAGES = {
     "job_running": {"en": "This download is still running", "fr": "Ce téléchargement tourne encore"},
     "install_running": {"en": "Installation already running", "fr": "Installation déjà en cours"},
     "invalid_browser": {"en": "Unknown browser", "fr": "Navigateur inconnu"},
+    "ytdlp_busy": {
+        "en": "yt-dlp is in use or already updating. Try again when it is idle.",
+        "fr": "yt-dlp est en cours d’utilisation ou de mise à jour. Réessayez quand il sera disponible.",
+    },
     # console
     "ready": {"en": "dlp-deck ready at {url}", "fr": "dlp-deck prêt sur {url}"},
     "missing": {"en": "MISSING", "fr": "ABSENT"},

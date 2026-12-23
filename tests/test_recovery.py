@@ -316,7 +316,7 @@ class UpdateThrottleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rec = Recovery(Path(tmp), read_json, write_json, lambda: {})
             runs = []
-            rec.update = lambda nightly=True, full=False: runs.append(1) or {"ok": True}
+            rec._upgrade = lambda nightly=True, full=False: runs.append(1) or {"ok": True}
             self.assertFalse(rec.auto_update(rec.generation))     # version unchanged -> nothing new
             self.assertFalse(rec.auto_update(rec.generation))     # throttled
             self.assertEqual(len(runs), 1)
