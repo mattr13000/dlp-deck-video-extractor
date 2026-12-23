@@ -19,21 +19,26 @@ class KeepAliveHandler(handler.Handler):
 
 
 class WebApiTests(unittest.TestCase):
+    def enter_context(self, context):   # TestCase.enterContext needs Python 3.11
+        value = context.__enter__()
+        self.addCleanup(context.__exit__, None, None, None)
+        return value
+
     def setUp(self):
-        self.console = self.enterContext(patch.object(handler.traceback, "print_exc"))
+        self.console = self.enter_context(patch.object(handler.traceback, "print_exc"))
 
     def shared_server(self):
-        folder = self.enterContext(tempfile.TemporaryDirectory())
+        folder = self.enter_context(tempfile.TemporaryDirectory())
         shared = LocalServer("test", Path(folder), 0)
-        stop = self.enterContext(patch.object(shared, "stop"))
+        stop = self.enter_context(patch.object(shared, "stop"))
         self.addCleanup(stop.assert_not_called)
-        self.enterContext(patch.object(KeepAliveHandler, "ls", shared))
+        self.enter_context(patch.object(KeepAliveHandler, "ls", shared))
         return shared
 
     def exchange(self, client):
         with HTTPServer(("127.0.0.1", 0), KeepAliveHandler) as server:
             server.timeout = 2
-            errors = self.enterContext(patch.object(server, "handle_error"))
+            errors = self.enter_context(patch.object(server, "handle_error"))
             worker = threading.Thread(target=server.handle_request, daemon=True)
             worker.start()
             try:

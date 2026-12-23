@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-2 (Never run the same download twice)
+- What: Let a finished resume be cleared, copy jobs for the page under the queue lock, and test the remaining queue guarantees, also on Python 3.10.
+- Why: The review found a done card that could not be removed, a rare failed answer on Resume, and tests that missed or could not run some cases.
+- Next: None.
+
 ## APP-7 (Bring the JavaScript up to the style rules)
 - What: Split dense statements, translations and render expressions into readable JavaScript.
 - Why: Meet the harness style rules while preserving output and behavior.
@@ -30,6 +35,11 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 ## APP-4 (Remove local paths from copied error reports)
 - What: Replace local paths in copied errors, attempts and logs with [local path].
 - Why: Let users share diagnostic reports without exposing local folder names.
+- Next: None.
+
+## APP-2 (Never run the same download twice)
+- What: Reserve a link and mode atomically and allow only the current queued run to start.
+- Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.
 - Next: None.
 
 ## APP-1 (Make the harness checks cover this app)
