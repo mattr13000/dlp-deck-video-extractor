@@ -36,8 +36,13 @@ export function setLang(l, persist = false) {
   document.documentElement.lang = lang;
   $$("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
   $$("[data-i18n-placeholder]").forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
+  $$("[data-i18n-label]").forEach(el => el.setAttribute("aria-label", t(el.dataset.i18nLabel)));
   $$("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
-  $$(".langs button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  $$(".langs button").forEach(b => {
+    const selected = b.dataset.lang === lang;
+    b.classList.toggle("on", selected);
+    b.setAttribute("aria-pressed", String(selected));
+  });
   listeners.forEach(fn => fn());
 }
 

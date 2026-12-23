@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-8 (Make the interface usable with a keyboard and screen reader)
+- What: Added keyboard tab navigation, localized accessible names, live announcements, focus indicators, dialog focus restoration and reduced motion. Queue refreshes preserve focus and open logs.
+- Why: Make downloads and settings usable with the keyboard and assistive technology.
+- Next: Verify 200% browser zoom and reduced motion in the browser.
+
 ## APP-7 (Bring the JavaScript up to the style rules)
 - What: Split dense statements, translations and render expressions into readable JavaScript.
 - Why: Meet the harness style rules while preserving output and behavior.

@@ -1,5 +1,6 @@
 // Installer dialog for ffmpeg / Deno: pick a method, show the exact command, run it, follow its log.
 // The page only sends a tool id and an option index: the commands come from installers.json.
+import { openDialog } from "../core/dialog.js";
 import { api } from "../core/api.js";
 import { $, onClick } from "../core/dom.js";
 import { esc } from "../core/format.js";
@@ -15,7 +16,9 @@ let inChoose = true;   // show the method picker, not a past result
 async function refreshSetup() { try { app.setup = await api("/api/setup"); } catch {} }
 const currentTool = () => app.setup?.tools.find(x => x.id === inTool);
 
-async function openInstall(id) {
+async function openInstall(opener) {
+  const id = opener.dataset.install;
+  const scope = opener.closest("#deps, #banners");
   inTool = id;
   inOption = null;
   inChoose = true;
@@ -25,7 +28,8 @@ async function openInstall(id) {
   const first = tool.options.find(o => o.available);
   inOption = first ? first.index : null;
   renderInstall();
-  $("#installer").showModal();
+  openDialog($("#installer"), opener, () => [...scope.querySelectorAll("[data-install]")]
+    .find(button => button.dataset.install === id), opener.closest("section") || $("#select-queue"));
   pollInstall();
 }
 
@@ -146,7 +150,7 @@ async function startInstallation() {
 
 export function initInstaller() {
   onLangChange(() => { if ($("#installer").open) renderInstall(); });
-  onClick("[data-install]", el => openInstall(el.dataset.install));   // banners and Settings › Dependencies
+  onClick("[data-install]", openInstall);   // banners and Settings › Dependencies
   onClick("[data-copy]", el => copyText(el.dataset.copy));
   $("#installer").addEventListener("close", () => clearTimeout(inPoll));
   $("#in-body").addEventListener("change", e => {

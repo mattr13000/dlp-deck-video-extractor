@@ -44,7 +44,8 @@ export function initHistory() {
   // "Paste again": back to the link box, analyzed at once
   onClick("[data-reuse]", el => {
     $("#urls").value = el.dataset.reuse;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
     probe();
   });
   $("#btn-hclear").onclick = async () => {

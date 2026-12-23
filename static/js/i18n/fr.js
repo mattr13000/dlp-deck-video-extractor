@@ -1,5 +1,15 @@
 // French strings: same keys as en.js (a missing key falls back to English).
 export default {
+  language_group: "Langue",
+  language_en: "Anglais",
+  language_fr: "Français",
+  rename_field_label: "Nouveau nom de fichier",
+  links_label: "Liens vidéo",
+  tabs_label: "Téléchargements et réglages",
+  player_label: "Lecteur multimédia",
+  installer_label: "Installation des dépendances",
+  analysis_complete: "Analyse terminée",
+  analysis_failed: "Échec de l’analyse",
   tagline: "extracteur vidéo", urls_placeholder: "Colle un ou plusieurs liens (un par ligne)…",
   filename_label: "Nom du fichier (proposé, modifiable)", filename_reset: "Revenir au nom proposé",
   video: "Vidéo", audio: "Audio", quality: "Qualité", format: "Format",

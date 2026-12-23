@@ -23,7 +23,11 @@ export function loadPrefs() {
 // Video / Audio switch: shows the matching option fields
 export function setMode(m) {
   app.mode = m;
-  $$("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
+  $$("#mode button").forEach(b => {
+    const selected = b.dataset.v === m;
+    b.classList.toggle("on", selected);
+    b.setAttribute("aria-pressed", String(selected));
+  });
   $$(".vid").forEach(e => e.hidden = m !== "video");
   $$(".aud").forEach(e => e.hidden = m !== "audio");
 }
