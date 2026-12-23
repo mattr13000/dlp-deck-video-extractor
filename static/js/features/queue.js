@@ -36,12 +36,37 @@ function renderJobs(jobs) {
   const active = jobs.filter(j => !FINISHED.includes(j.status)).length;
   $("#c-queue").textContent = jobs.length ? ` ${active ? active + "/" : ""}${jobs.length}` : "";
   if (!jobs.length) {
+    const hadFocus = $("#queue").contains(document.activeElement);
     app.jobsById = {};
     $("#queue").innerHTML = `<div class="empty">${esc(t("empty_queue"))}</div>`;
+    if (hadFocus) $("#tab-queue").focus({ preventScroll: true });
     return;
   }
   app.jobsById = Object.fromEntries(jobs.map(j => [j.id, j]));
-  $("#queue").innerHTML = jobs.map(jobCard).join("");
+  const queue = $("#queue");
+  const focused = document.activeElement;
+  const focusedJob = focused.closest("[data-job]");
+  const controls = "button, a[href], summary, pre";
+  const openLogs = new Map([...queue.querySelectorAll("[data-job]")].map(card => [
+    card.dataset.job, new Set([...card.querySelectorAll("details[open]")].map(log => log.dataset.log))
+  ]));
+  queue.innerHTML = jobs.map(jobCard).join("");
+  for (const card of queue.querySelectorAll("[data-job]")) {
+    for (const log of card.querySelectorAll("details")) {
+      log.open = openLogs.get(card.dataset.job)?.has(log.dataset.log) ?? false;
+    }
+    if (card.dataset.job !== focusedJob?.dataset.job) continue;
+    const match = [...card.querySelectorAll(controls)].find(control =>
+      control.tagName === focused.tagName && !control.disabled
+      && control.getAttribute("href") === focused.getAttribute("href")
+      && JSON.stringify(control.dataset) === JSON.stringify(focused.dataset)
+      && control.closest("details")?.dataset.log === focused.closest("details")?.dataset.log);
+    (match || card.querySelector("button:enabled, a[href], summary") || $("#tab-queue"))
+      .focus({ preventScroll: true });
+  }
+  if (focusedJob && !focused.isConnected && document.activeElement === document.body) {
+    $("#tab-queue").focus({ preventScroll: true });
+  }
 }
 
 // Gray line under the title: item, stage, %, size, speed, time left, attempt, fixes, format
@@ -64,7 +89,7 @@ function subLine(j, running, kept) {
 
 function logDetails(label, entries, formatEntry) {
   if (!entries?.length) return "";
-  return `<details class="log"><summary>${esc(t(label))} (${entries.length})</summary>`
+  return `<details class="log" data-log="${label}"><summary>${esc(t(label))} (${entries.length})</summary>`
     + `<pre>${esc(entries.map(formatEntry).join("\n"))}</pre></details>`;
 }
 
@@ -90,7 +115,7 @@ function jobCard(j) {
   const current = j.current && j.current !== j.title && j.options.playlist
     ? `<div class="hint" style="margin-top:4px">${esc(j.current)}</div>` : "";
   const logs = logDetails("log", j.log, entry => `[${entry.level}] ${entry.msg}`);
-  return `<div class="job">
+  return `<div class="job" data-job="${esc(j.id)}">
     <div class="head"><span class="badge ${badge}">${esc(t("status." + badge))}</span>
       <span class="title" title="${esc(j.url)}">${esc(j.title)}</span>
       ${j.status === "error" || j.error_code === "partial_fail" ? copyLogsBtn(`data-copy-log="${j.id}"`) : ""}

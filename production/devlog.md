@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-8 (Make the interface usable with a keyboard and screen reader)
+- What: Announce notifications from inside an open dialog.
+- Why: The review found that a modal dialog silences a live region placed outside it, so rename and install errors were not announced.
+- Next: Listen once with a real screen reader: only the browser's accessibility data was checked.
+
 ## APP-3 (Keep yt-dlp stable during a manual update)
 - What: Build each attempt's options after the update wait, count recovery checks as use of yt-dlp, and keep all tests away from the user's data folder.
 - Why: The review found that a waiting download mixed the old and new yt-dlp, failed once, and then sent browser cookies to the site for no reason.
@@ -16,6 +21,21 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 - What: Let a finished resume be cleared, copy jobs for the page under the queue lock, and test the remaining queue guarantees, also on Python 3.10.
 - Why: The review found a done card that could not be removed, a rare failed answer on Resume, and tests that missed or could not run some cases.
 - Next: None.
+
+## APP-2 (Never run the same download twice)
+- What: Reserve a link and mode atomically and allow only the current queued run to start.
+- Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.
+- Next: None.
+
+## APP-3 (Keep yt-dlp stable during a manual update)
+- What: Refuse manual updates while yt-dlp is busy and make new yt-dlp calls wait for a running update.
+- Why: Replacing the package during a download or analysis can cause it to fail.
+- Next: None.
+
+## APP-8 (Make the interface usable with a keyboard and screen reader)
+- What: Added keyboard tab navigation, localized accessible names, live announcements, focus indicators, dialog focus restoration and reduced motion. Queue refreshes preserve focus and open logs.
+- Why: Make downloads and settings usable with the keyboard and assistive technology.
+- Next: Verify 200% browser zoom and reduced motion in the browser.
 
 ## APP-7 (Bring the JavaScript up to the style rules)
 - What: Split dense statements, translations and render expressions into readable JavaScript.
@@ -45,16 +65,6 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 ## APP-4 (Remove local paths from copied error reports)
 - What: Replace local paths in copied errors, attempts and logs with [local path].
 - Why: Let users share diagnostic reports without exposing local folder names.
-- Next: None.
-
-## APP-2 (Never run the same download twice)
-- What: Reserve a link and mode atomically and allow only the current queued run to start.
-- Why: Prevent duplicate yt-dlp runs and preserve partial files when a queued resume is cancelled.
-- Next: None.
-
-## APP-3 (Keep yt-dlp stable during a manual update)
-- What: Refuse manual updates while yt-dlp is busy and make new yt-dlp calls wait for a running update.
-- Why: Replacing the package during a download or analysis can cause it to fail.
 - Next: None.
 
 ## APP-1 (Make the harness checks cover this app)

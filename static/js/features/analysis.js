@@ -4,7 +4,7 @@ import { api } from "../core/api.js";
 import { $, onClick } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { app } from "../core/state.js";
-import { copyText, toast } from "../core/toast.js";
+import { announce, copyText, toast } from "../core/toast.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import { copyLogsBtn, errorReport } from "./error-report.js";
 import { updateNameField } from "./filename.js";
@@ -43,6 +43,7 @@ function showProbeError(e) {
     <button class="btn small" data-reprobe>${esc(t("retry"))}</button>${copyLogsBtn("data-copy-probe")}</div>`
     + (tried.length > 1 ? `<div class="hint">${esc(t("tried", tried.join(" → ")))}</div>` : "");
   box.hidden = false;
+  announce(t("analysis_failed") + ": " + box.querySelector(".head > div").textContent.trim());
 }
 
 // Empties the preview (after a download starts, or when the link changes)
@@ -66,12 +67,14 @@ export async function probe() {
   const st = $("#probe-status");
   st.textContent = "· " + t("analyzing");
   $("#probe-err").hidden = true;
+  announce(t("analyzing"));
   const slow = setTimeout(() => { st.textContent = "· " + t("analyzing_long"); }, 6000);
   try {
     const info = await api("/api/info", { url });
     if (urlsFromInput()[0] !== url) return;   // the link changed meanwhile: this result is stale
     app.lastProbe = { url, info };
     showProbe(info);
+    announce(t("analysis_complete") + ": " + info.title);
     if (info.is_playlist) $("#playlist").checked = true;
     $("#filename").value = info.suggested_name || "";
     updateNameField();

@@ -1,5 +1,15 @@
 // English strings. Values can be functions for strings with parameters.
 export default {
+  language_group: "Language",
+  language_en: "English",
+  language_fr: "French",
+  rename_field_label: "New file name",
+  links_label: "Video links",
+  tabs_label: "Downloads and settings",
+  player_label: "Media player",
+  installer_label: "Dependency installer",
+  analysis_complete: "Analysis complete",
+  analysis_failed: "Analysis failed",
   tagline: "video extractor", urls_placeholder: "Paste one or more links (one per line)…",
   filename_label: "File name (suggested, editable)", filename_reset: "Back to the suggested name",
   video: "Video", audio: "Audio", quality: "Quality", format: "Format",

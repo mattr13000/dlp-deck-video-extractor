@@ -23,3 +23,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
 
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (max-width: 650px) {
+  .banner, .job .head, .file, .tabs { flex-wrap: wrap; }
+  .job .head .title, .file .name { flex-basis: 100%; }
+  .banner, .job, dialog, .settings { overflow-wrap: anywhere; }
+  .field, select { max-width: 100%; }
+  .settings input[type=text] { min-width: 0; }
+}

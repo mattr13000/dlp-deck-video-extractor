@@ -24,10 +24,10 @@
     </h1>
     <div class="chips">
       <span id="chips" class="chips"></span>
-      <div class="langs" role="group" aria-label="Language">
-        <button data-lang="en" title="English">
+      <div class="langs" role="group" data-i18n-label="language_group">
+        <button data-lang="en" data-i18n-label="language_en" title="English">
           <svg viewBox="0 0 60 30"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>EN</button>
-        <button data-lang="fr" title="Français">
+        <button data-lang="fr" data-i18n-label="language_fr" title="Français">
           <svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>FR</button>
       </div>
     </div>
@@ -37,7 +37,7 @@
   <div id="banners"></div>
 
   <section class="panel">
-    <textarea id="urls" data-i18n-placeholder="urls_placeholder" spellcheck="false"></textarea>
+    <textarea id="urls" data-i18n-label="links_label" data-i18n-placeholder="urls_placeholder" spellcheck="false"></textarea>
 
     <div class="preview" id="preview">
       <img id="pv-img" alt="">
@@ -52,7 +52,7 @@
       <div class="namebox">
         <input type="text" id="filename" spellcheck="false" autocomplete="off">
         <span class="ext" id="ext-hint">.mp4</span>
-        <button type="button" class="btn small ghost" id="btn-reset-name" data-i18n-title="filename_reset">↺</button>
+        <button type="button" class="btn small ghost" id="btn-reset-name" data-i18n-label="filename_reset" data-i18n-title="filename_reset">↺</button>
       </div>
     </label>
 
@@ -102,28 +102,28 @@
     </div>
   </section>
 
-  <nav class="tabs">
-    <button data-tab="queue" class="on"><span data-i18n="tab_queue"></span><span class="count" id="c-queue"></span></button>
-    <button data-tab="history"><span data-i18n="tab_history"></span><span class="count" id="c-history"></span></button>
-    <button data-tab="settings" data-i18n="tab_settings"></button>
+  <nav class="tabs" role="tablist" data-i18n-label="tabs_label">
+    <button data-tab="queue" id="select-queue" role="tab" aria-controls="tab-queue" aria-selected="true" tabindex="0" class="on"><span data-i18n="tab_queue"></span><span class="count" id="c-queue"></span></button>
+    <button data-tab="history" id="select-history" role="tab" aria-controls="tab-history" aria-selected="false" tabindex="-1"><span data-i18n="tab_history"></span><span class="count" id="c-history"></span></button>
+    <button data-tab="settings" id="select-settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="tab_settings"></button>
   </nav>
 
-  <section id="tab-queue">
+  <section id="tab-queue" role="tabpanel" aria-labelledby="select-queue" tabindex="0">
     <div class="row" style="margin-bottom:10px"><div class="spacer"></div>
       <button class="btn small ghost" id="btn-clear" data-i18n="clear_finished"></button></div>
     <div class="list" id="queue"></div>
   </section>
 
-  <section id="tab-history" hidden>
+  <section id="tab-history" role="tabpanel" aria-labelledby="select-history" tabindex="0" hidden>
     <div class="row" style="margin-bottom:10px"><div class="spacer"></div>
       <button class="btn small ghost" id="btn-hclear" data-i18n="clear_history"></button></div>
     <div class="list" id="history"></div>
   </section>
 
-  <section id="tab-settings" hidden>
+  <section id="tab-settings" role="tabpanel" aria-labelledby="select-settings" tabindex="0" hidden>
     <div class="panel settings">
       <h3 data-i18n="output_folder"></h3>
-      <div class="row"><input type="text" id="outdir" spellcheck="false"></div>
+      <div class="row"><input type="text" id="outdir" data-i18n-label="output_folder" spellcheck="false"></div>
       <div class="row">
         <button class="btn" id="btn-save-dir" data-i18n="save"></button>
         <button class="btn" id="btn-open-dir" data-i18n="open_folder"></button>
@@ -159,25 +159,26 @@
   </section>
 </div>
 
-<dialog id="player">
+<dialog id="player" data-i18n-label="player_label">
   <div class="row"><strong id="pl-title" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
     <button class="btn small" id="pl-close" data-i18n="close"></button></div>
   <div id="pl-body"></div>
 </dialog>
 
-<dialog id="renamer" class="narrow">
+<dialog id="renamer" data-i18n-label="rename" class="narrow">
   <form id="rename-form">
     <strong data-i18n="rename"></strong>
-    <div class="namebox"><input type="text" id="rn-input" spellcheck="false" autocomplete="off"><span class="ext" id="rn-ext"></span></div>
+    <div class="namebox"><input type="text" id="rn-input" data-i18n-label="rename_field_label" autofocus spellcheck="false" autocomplete="off"><span class="ext" id="rn-ext"></span></div>
     <div class="row"><div class="spacer"></div>
       <button type="button" class="btn" id="rn-cancel" data-i18n="cancel"></button>
       <button type="submit" class="btn primary" data-i18n="rename"></button></div>
   </form>
 </dialog>
 
-<dialog id="installer" class="narrow"><div class="dlg" id="in-body"></div></dialog>
+<dialog id="installer" data-i18n-label="installer_label" class="narrow"><div class="dlg" id="in-body"></div></dialog>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" aria-hidden="true"></div>
+<div class="visually-hidden" id="announcements" role="status" aria-atomic="true"></div>
 
 <script type="module" src="js/main.js"></script>
 </body>
