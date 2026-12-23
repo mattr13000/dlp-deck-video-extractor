@@ -1,5 +1,12 @@
 # Developer log
 
+Newest first. Include the ticket ID and title, What, Why and Next.
+
+## APP-18 (Loop a file, the queue or a passage)
+- What: Use the same verb form as the other French buttons for the passage controls.
+- Why: The review found labels that did not match the rest of the interface.
+- Next: None.
+
 ## APP-18 (Loop a file, the queue or a passage)
 - What: Added remembered repeat modes and temporary A to B passage loops in the player.
 - Why: Listen to a file, queue or passage repeatedly without restarting playback by hand.
@@ -14,8 +21,6 @@
 - What: Play the visible Library results in one dialog with automatic next, previous, shuffle and a selectable queue.
 - Why: Let people watch or listen continuously across Library files.
 - Next: Add repeat modes in APP-18.
-
-Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-16 (Search, sort and filter the Library)
 - What: Announce the number of files shown rather than a library total, and offer Clear only when it can help.
