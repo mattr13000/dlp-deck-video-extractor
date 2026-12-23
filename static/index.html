@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/tabs.css">
 <link rel="stylesheet" href="css/jobs.css">
 <link rel="stylesheet" href="css/library.css">
+<link rel="stylesheet" href="css/playlists.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dialogs.css">
 <link rel="stylesheet" href="css/player.css">
@@ -124,6 +125,21 @@
   </section>
 
   <section id="tab-library" role="tabpanel" aria-labelledby="select-library" tabindex="0" hidden>
+    <div class="row playlist-controls">
+      <button id="playlists-toggle" type="button" class="btn" aria-expanded="false" aria-controls="playlists-panel" data-i18n="playlists"></button>
+    </div>
+    <section id="playlists-panel" aria-labelledby="playlists-toggle" hidden>
+      <div class="row playlist-controls">
+        <label class="field"><span data-i18n="playlist_choose"></span><select id="playlist-select"></select></label>
+        <button id="playlist-create" type="button" class="btn" data-i18n="playlist_create"></button>
+        <button id="playlist-rename" type="button" class="btn" data-i18n="rename"></button>
+        <button id="playlist-delete" type="button" class="btn" data-i18n="playlist_delete"></button>
+        <button id="playlist-play" type="button" class="btn" data-i18n="playlist_play_all"></button>
+      </div>
+      <p id="playlist-empty" class="empty" hidden></p>
+      <ol id="playlist-items"></ol>
+    </section>
+    <div id="playlist-feedback"><p id="playlist-status" role="status" aria-atomic="true"></p></div>
     <div class="row library-controls">
       <label class="field"><span data-i18n="library_search"></span>
         <input id="library-search" type="text"></label>
@@ -209,6 +225,24 @@
     <p class="hint" data-i18n="player_queue_shortcuts"></p>
   </section>
   <p class="hint" data-i18n="player_shortcuts"></p>
+</dialog>
+
+<dialog id="playlist-dialog" class="narrow" aria-labelledby="playlist-dialog-title">
+  <form id="playlist-form" novalidate>
+    <h2 id="playlist-dialog-title"></h2>
+    <p id="playlist-dialog-detail"></p>
+    <label class="field" id="playlist-destination-field">
+      <span data-i18n="playlist_choose"></span><select id="playlist-destination"></select>
+    </label>
+    <label class="field" id="playlist-name-field">
+      <span data-i18n="playlist_name"></span><input id="playlist-name" type="text" maxlength="120">
+    </label>
+    <div id="playlist-dialog-feedback"></div>
+    <div class="row playlist-controls">
+      <button type="submit" class="btn" id="playlist-submit"></button>
+      <button type="button" class="btn" id="playlist-cancel" data-i18n="cancel"></button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="renamer" data-i18n-label="rename" class="narrow">

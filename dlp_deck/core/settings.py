@@ -13,6 +13,7 @@ STATIC_DIR = APP_DIR / "static"
 DATA_DIR = Path(os.environ.get("DLP_DECK_DATA_DIR") or APP_DIR / "data")
 CONFIG_FILE = DATA_DIR / "config.json"
 HISTORY_FILE = DATA_DIR / "history.json"
+PLAYLISTS_FILE = DATA_DIR / "playlists.json"
 PENDING_FILE = DATA_DIR / "pending.json"               # jobs whose partial files are kept, so they can be resumed
 INSTALLERS_FILE = PACKAGE_DIR / "dependencies" / "installers.json"
 TMP_NAME = ".dlp-deck-tmp"                             # in the output folder: one subfolder of partial files per job

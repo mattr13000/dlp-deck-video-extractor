@@ -19,6 +19,7 @@ from dlp_deck.downloads.job import public
 from dlp_deck.files.access import is_servable
 from dlp_deck.files.rename import rename_file
 from dlp_deck.library import scan
+from dlp_deck.playlists import list_playlists, mutate
 from dlp_deck.recovery import RecoveryFailed
 from dlp_deck.web.status import app_status, update_config
 
@@ -48,6 +49,7 @@ def get_library(_query):
 
 GET_ROUTES = {
     "/api/library": get_library,
+    "/api/playlists": lambda _query: list_playlists(),
     "/api/status": lambda _query: app_status(),
     "/api/setup": get_setup,
     "/api/jobs": get_jobs,
@@ -98,8 +100,9 @@ def post_clear_history(_body):
 # ── POST: files ──
 
 def post_rename(body):
-    dst = rename_file(Path(str(body.get("path", ""))), str(body.get("name", "")))
-    return {"path": str(dst)}
+    warnings = []
+    dst = rename_file(Path(str(body.get("path", ""))), str(body.get("name", "")), warnings=warnings)
+    return {"path": str(dst), **({"warning": warnings[0]} if warnings else {})}
 
 
 def post_open(body):
@@ -144,6 +147,7 @@ POST_ROUTES = {
     "/api/jobs/clear": post_clear_jobs,
     "/api/history/clear": post_clear_history,
     "/api/rename": post_rename,
+    "/api/playlists": mutate,
     "/api/open": post_open,
     "/api/config": update_config,
     "/api/setup/install": post_install,

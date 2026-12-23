@@ -115,6 +115,12 @@ function createCard(item) {
     <div class="sub"><span data-i18n="library_${item.kind}"></span>
     <span class="library-duration"></span><time></time></div>
     <div class="library-actions">${fileActions(item.path)}</div>`;
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "btn small";
+  add.dataset.playlistAdd = item.path;
+  add.dataset.i18n = "playlist_add";
+  card.querySelector(".library-actions").append(add);
   const image = card.querySelector("img");
   return { card, image, item };
 }
@@ -161,8 +167,11 @@ function reconcile(items) {
       cards.set(item.path, replacement);
       observed.set(replacement.card, replacement);
       updateCard(replacement, item);
-      if (action) replacement.card.querySelector(action.tagName === "A" ? "a" :
-        `[data-${Object.keys(action.dataset)[0]}]`)?.focus({ preventScroll: true });
+      if (action) {
+        const attribute = Object.keys(action.dataset)[0]?.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
+        replacement.card.querySelector(action.tagName === "A" ? "a" : `[data-${attribute}]`)
+          ?.focus({ preventScroll: true });
+      }
       structural = true;
     } else if (entry.item.duration !== item.duration) {
       entry.item = item;

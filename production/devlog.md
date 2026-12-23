@@ -2,6 +2,16 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-19 (Create and play playlists)
+- What: Restore lost accents and quotes in playlist texts, confirm each added file, and name the file to repair when playlists cannot be read.
+- Why: The review found question marks in place of characters, and adding a file gave no visible result.
+- Next: None.
+
+## APP-19 (Create and play playlists)
+- What: Create, edit and play saved playlists of Library video and audio files.
+- Why: Keep ordered collections across restarts and history clears.
+- Next: APP-20 will create playlists from completed whole-playlist downloads.
+
 ## APP-18 (Loop a file, the queue or a passage)
 - What: Use the same verb form as the other French buttons for the passage controls.
 - Why: The review found labels that did not match the rest of the interface.
