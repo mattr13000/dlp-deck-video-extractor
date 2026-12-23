@@ -15,12 +15,15 @@ export function fileRow(p, exists = true) {
     ${exists ? `${playable ? `<button class="btn small" data-play="${esc(p)}">${esc(t("play"))}</button>` : ""}
     <button class="btn small" data-rename="${esc(p)}">${esc(t("rename"))}</button>
     <a class="btn small" download href="${fileUrl(p, true)}">${esc(t("save_file"))}</a>
-    <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>` : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
+    <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>`
+    : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
 }
 
 function play(p) {
   $("#pl-title").textContent = baseName(p);
-  $("#pl-body").innerHTML = VIDEO_EXT.test(p) ? `<video controls autoplay src="${fileUrl(p)}"></video>` : `<audio controls autoplay src="${fileUrl(p)}"></audio>`;
+  $("#pl-body").innerHTML = VIDEO_EXT.test(p)
+    ? `<video controls autoplay src="${fileUrl(p)}"></video>`
+    : `<audio controls autoplay src="${fileUrl(p)}"></audio>`;
   $("#player").showModal();
 }
 
@@ -37,7 +40,8 @@ async function submitRename(e) {
   e.preventDefault();
   try {
     await api("/api/rename", { path: renaming, name: $("#rn-input").value });
-    $("#renamer").close(); toast(t("renamed"));
+    $("#renamer").close();
+    toast(t("renamed"));
     renamedListeners.forEach(fn => fn());
   } catch (err) { toast(err.message, true); }
 }

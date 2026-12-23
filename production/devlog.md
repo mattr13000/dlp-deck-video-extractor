@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-7 (Bring the JavaScript up to the style rules)
+- What: Split dense statements, translations and render expressions into readable JavaScript.
+- Why: Meet the harness style rules while preserving output and behavior.
+- Next: None.
+
 ## APP-4 (Remove local paths from copied error reports)
 - What: Also redact Windows extended-length paths that start with \\?\ or \\.\.
 - Why: The review found that the drive and user folder after this prefix stayed in the report.

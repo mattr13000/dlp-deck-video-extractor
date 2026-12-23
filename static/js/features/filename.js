@@ -18,5 +18,7 @@ export function updateNameField() {
 
 export function initFilename() {
   $("#playlist").onchange = updateNameField;
-  $("#btn-reset-name").onclick = () => { if (app.lastProbe) $("#filename").value = app.lastProbe.info.suggested_name || ""; };
+  $("#btn-reset-name").onclick = () => {
+    if (app.lastProbe) $("#filename").value = app.lastProbe.info.suggested_name || "";
+  };
 }

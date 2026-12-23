@@ -10,7 +10,8 @@ export let lang = "en";
 const listeners = [];
 
 export function t(key, ...args) {
-  const v = key.split(".").reduce((o, k) => o?.[k], I18N[lang]) ?? key.split(".").reduce((o, k) => o?.[k], I18N.en) ?? key;
+  const v = key.split(".").reduce((o, k) => o?.[k], I18N[lang])
+    ?? key.split(".").reduce((o, k) => o?.[k], I18N.en) ?? key;
   return typeof v === "function" ? v(...args) : v;
 }
 // {en, fr} values coming from the server (installers.json)
@@ -19,7 +20,10 @@ export const loc = v => (v && typeof v === "object") ? (v[lang] ?? v.en ?? "") :
 export function storedLang() { try { return localStorage.getItem(LANG_KEY); } catch { return null; } }
 export function pickLang(osLang) {
   const cand = [storedLang(), osLang, ...(navigator.languages || [navigator.language])];
-  for (const c of cand) { const l = (c || "").slice(0, 2).toLowerCase(); if (I18N[l]) return l; }
+  for (const c of cand) {
+    const l = (c || "").slice(0, 2).toLowerCase();
+    if (I18N[l]) return l;
+  }
   return "en";
 }
 

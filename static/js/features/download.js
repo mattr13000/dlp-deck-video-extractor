@@ -23,17 +23,38 @@ async function download() {
   try {
     const { jobs, skipped } = await api("/api/download", body);
     toast(t("started", jobs.length) + (skipped ? t("dupes", skipped) : ""));
-    $("#urls").value = ""; $("#probe-err").hidden = true; $("#playlist").checked = false;
-    clearPreview(); updateNameField();
-    showTab("queue"); pollJobs();
+    $("#urls").value = "";
+    $("#probe-err").hidden = true;
+    $("#playlist").checked = false;
+    clearPreview();
+    updateNameField();
+    showTab("queue");
+    pollJobs();
   } catch (e) { toast(e.message, true); }
 }
 
 export function initDownload() {
-  $$("#mode button").forEach(b => b.onclick = () => { setMode(b.dataset.v); savePrefs(); updateNameField(); });
+  $$("#mode button").forEach(b => b.onclick = () => {
+    setMode(b.dataset.v);
+    savePrefs();
+    updateNameField();
+  });
   $$("#quality, #container, #audio_format, #audio_quality, #embed_thumbnail").forEach(e =>
-    e.onchange = () => { savePrefs(); updateNameField(); });
+    e.onchange = () => {
+      savePrefs();
+      updateNameField();
+    });
   $("#btn-dl").onclick = download;
-  $("#urls").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); download(); } });
-  $("#filename").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); download(); } });
+  $("#urls").addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      download();
+    }
+  });
+  $("#filename").addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      download();
+    }
+  });
 }
