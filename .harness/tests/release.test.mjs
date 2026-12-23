@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../run.mjs', import.meta.url));
 const config = JSON.parse(fs.readFileSync(new URL('../project.json', import.meta.url), 'utf8'));
-const excluded = ['.harness/', '.agents/', '.claude/', 'production/', 'AGENTS.md', 'CLAUDE.md'];
+const excluded = ['.github/', '.harness/', '.agents/', '.claude/', 'production/', 'AGENTS.md', 'CLAUDE.md'];
 
 function fixture(t, project = config) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'release-test-'));

@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-10 (Run the checks on GitHub)
+- What: Run the default checks, now including lint, on Windows and Linux for each push and pull request to dev. Leave .github/ out of releases.
+- Why: Show broken changes before they reach a release, on systems the maintainer does not use.
+- Next: None.
+
 ## APP-9 (Group user-facing limits and share error cleanup)
 - What: Group request, install, and download limits in settings and share yt-dlp error cleanup.
 - Why: Make the limits easier to find and keep error cleanup consistent while preserving existing text and values.
