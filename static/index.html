@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/composer.css">
 <link rel="stylesheet" href="css/tabs.css">
 <link rel="stylesheet" href="css/jobs.css">
+<link rel="stylesheet" href="css/library.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dialogs.css">
 <link rel="stylesheet" href="css/toast.css">
@@ -105,6 +106,7 @@
   <nav class="tabs" role="tablist" data-i18n-label="tabs_label">
     <button data-tab="queue" id="select-queue" role="tab" aria-controls="tab-queue" aria-selected="true" tabindex="0" class="on"><span data-i18n="tab_queue"></span><span class="count" id="c-queue"></span></button>
     <button data-tab="history" id="select-history" role="tab" aria-controls="tab-history" aria-selected="false" tabindex="-1"><span data-i18n="tab_history"></span><span class="count" id="c-history"></span></button>
+    <button data-tab="library" id="select-library" role="tab" aria-controls="tab-library" aria-selected="false" tabindex="-1" data-i18n="tab_library"></button>
     <button data-tab="settings" id="select-settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="tab_settings"></button>
   </nav>
 
@@ -118,6 +120,11 @@
     <div class="row" style="margin-bottom:10px"><div class="spacer"></div>
       <button class="btn small ghost" id="btn-hclear" data-i18n="clear_history"></button></div>
     <div class="list" id="history"></div>
+  </section>
+
+  <section id="tab-library" role="tabpanel" aria-labelledby="select-library" tabindex="0" hidden>
+    <p id="library-status" class="empty" role="status"></p>
+    <div id="library-cards" class="library-grid"></div>
   </section>
 
   <section id="tab-settings" role="tabpanel" aria-labelledby="select-settings" tabindex="0" hidden>

@@ -14,10 +14,14 @@ export function fileRow(p, exists = true) {
   const playable = AUDIO_EXT.test(p) || VIDEO_EXT.test(p);
   return `<div class="file"><span class="name" title="${esc(p)}">${esc(baseName(p))}</span>
     ${exists ? `${playable ? `<button class="btn small" data-play="${esc(p)}">${esc(t("play"))}</button>` : ""}
-    <button class="btn small" data-rename="${esc(p)}">${esc(t("rename"))}</button>
-    <a class="btn small" download href="${fileUrl(p, true)}">${esc(t("save_file"))}</a>
-    <button class="btn small" data-reveal="${esc(p)}">${esc(t("show"))}</button>`
+    ${fileActions(p)}`
     : `<span class="hint">${esc(t("deleted"))}</span>`}</div>`;
+}
+
+export function fileActions(p) {
+  return `<button class="btn small" data-rename="${esc(p)}" data-i18n="rename">${esc(t("rename"))}</button>
+    <a class="btn small" download href="${fileUrl(p, true)}" data-i18n="save_file">${esc(t("save_file"))}</a>
+    <button class="btn small" data-reveal="${esc(p)}" data-i18n="show">${esc(t("show"))}</button>`;
 }
 
 function openFileDialog(id, opener, action, file) {

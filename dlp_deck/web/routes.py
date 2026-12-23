@@ -18,6 +18,7 @@ from dlp_deck.downloads import actions
 from dlp_deck.downloads.job import public
 from dlp_deck.files.access import is_servable
 from dlp_deck.files.rename import rename_file
+from dlp_deck.library import scan
 from dlp_deck.recovery import RecoveryFailed
 from dlp_deck.web.status import app_status, update_config
 
@@ -39,7 +40,14 @@ def get_history(_query):
         return [dict(h, exists=[os.path.exists(f) for f in h.get("files", [])]) for h in STATE.history]
 
 
+def get_library(_query):
+    with STATE.lock:
+        output_dir = STATE.output_dir
+    return scan(output_dir)
+
+
 GET_ROUTES = {
+    "/api/library": get_library,
     "/api/status": lambda _query: app_status(),
     "/api/setup": get_setup,
     "/api/jobs": get_jobs,

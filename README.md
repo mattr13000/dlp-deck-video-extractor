@@ -228,3 +228,16 @@ data/                      config.json, history.json, sites.json, update.json, u
 ## License
 
 MIT
+
+### Library
+
+Open **Library** to browse video and audio files in the output folder and its
+subfolders, newest first. Select a card to play the file in the browser, or use
+Rename, Save, or Show. The Library refreshes while open and works independently
+of download history. Playback depends on your browser's codec support.
+
+The local API provides `GET /api/library`, a JSON array with `path`, `name`,
+`kind`, `size` (bytes), `modified` (Unix seconds), `version`, and `duration`
+(seconds or null). `GET /api/library/thumbnail?path=...` returns a JPEG for
+eligible media. Visible cards request previews as needed. When no preview is
+available, the card shows a neutral placeholder.
