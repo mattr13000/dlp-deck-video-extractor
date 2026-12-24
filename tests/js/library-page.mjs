@@ -1,0 +1,335 @@
+// A small page in memory for the Library tests: the real markup, a window that scrolls and a layout in
+// one column. It knows only what the Library and player modules use.
+import { readFileSync } from "node:fs";
+
+const VOID_TAGS = new Set(["br", "img", "input", "link", "meta", "path", "rect"]);
+const GRID_TOP = 470;
+const CONTROLS = { top: 400, height: 60 };
+const PLAYER_CONTROLS_HEIGHT = 250;
+const MEDIA_HEIGHT = { "pl-video": 620, "pl-audio": 68 };
+const PAGE_END = 60;
+
+export const page = { width: 1280, height: 720, scrollY: 0, bannerHeight: 0, cardHeight: 330, files: [], detached: [] };
+
+const camel = name => name.replace(/-(.)/g, (_, letter) => letter.toUpperCase());
+const kebab = name => name.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
+
+class Events {
+  listeners = [];
+
+  addEventListener(type, listener, { signal, once } = {}) {
+    this.listeners.push({ type, listener, signal, once });
+  }
+
+  dispatch(type, init = {}) {
+    const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+    for (let node = this; node; node = node.parentElement ?? (node === window ? null : node === document ? window : document)) {
+      node["on" + type]?.(event);
+      for (const entry of [...node.listeners]) {
+        if (entry.type !== type || entry.signal?.aborted) continue;
+        if (entry.once) node.listeners.splice(node.listeners.indexOf(entry), 1);
+        entry.listener(event);
+      }
+    }
+  }
+}
+
+class Element extends Events {
+  attributes = new Map();
+  nodes = [];
+  parentElement = null;
+  style = { setProperty() {} };
+
+  constructor(tag) {
+    super();
+    this.tag = tag;
+    this.dataset = new Proxy({}, {
+      get: (_, name) => this.getAttribute("data-" + kebab(name)) ?? undefined,
+      set: (_, name, value) => this.setAttribute("data-" + kebab(name), value) ?? true,
+      ownKeys: () => [...this.attributes.keys()].filter(name => name.startsWith("data-")).map(name => camel(name.slice(5))),
+      getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+    });
+    const names = () => (this.getAttribute("class") ?? "").split(" ").filter(Boolean);
+    this.classList = {
+      contains: name => names().includes(name),
+      add: name => this.classList.toggle(name, true),
+      remove: name => this.classList.toggle(name, false),
+      toggle: (name, on = !names().includes(name)) => {
+        this.setAttribute("class", [...names().filter(other => other !== name), ...(on ? [name] : [])].join(" "));
+      },
+    };
+  }
+
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  hasAttribute(name) { return this.attributes.has(name); }
+  get id() { return this.getAttribute("id") ?? ""; }
+  get className() { return this.getAttribute("class") ?? ""; }
+  set className(value) { this.setAttribute("class", value); }
+  get hidden() { return this.hasAttribute("hidden"); }
+  set hidden(value) {
+    if (value) {
+      this.setAttribute("hidden", "");
+    } else {
+      this.removeAttribute("hidden");
+    }
+  }
+
+  get children() { return this.nodes.filter(node => node instanceof Element); }
+  get firstElementChild() { return this.children[0] ?? null; }
+  get previousElementSibling() { return this.sibling(-1); }
+  get nextElementSibling() { return this.sibling(1); }
+  sibling(step) {
+    const all = this.parentElement?.children ?? [];
+    return all[all.indexOf(this) + step] ?? null;
+  }
+
+  get isConnected() { return document.contains(this); }
+  contains(other) {
+    for (let node = other; node; node = node.parentElement) if (node === this) return true;
+    return false;
+  }
+
+  get textContent() { return this.nodes.map(node => node.textContent ?? node).join(""); }
+  set textContent(value) { this.replaceChildren(String(value)); }
+  set innerHTML(html) { this.replaceChildren(...parse(html)); }
+
+  remove() {
+    if (!this.parentElement) return;
+    page.detached.push(this);
+    if (this.contains(document.activeElement)) document.activeElement = document.body;
+    const { nodes } = this.parentElement;
+    nodes.splice(nodes.indexOf(this), 1);
+    this.parentElement = null;
+  }
+
+  insertBefore(node, reference) {
+    if (node instanceof Element) node.remove();
+    const index = reference ? this.nodes.indexOf(reference) : this.nodes.length;
+    this.nodes.splice(index, 0, node);
+    if (node instanceof Element) node.parentElement = this;
+  }
+
+  append(...nodes) { for (const node of nodes) this.insertBefore(node, null); }
+  before(node) { this.parentElement.insertBefore(node, this); }
+  after(node) { this.parentElement.insertBefore(node, this.nextElementSibling === node ? node.nextElementSibling : this.nextElementSibling); }
+  replaceChildren(...nodes) {
+    for (const child of this.children) child.remove();
+    this.nodes = [];
+    this.append(...nodes);
+  }
+
+  matches(selector) { return parseSelector(selector).some(path => matchesPath(this, path)); }
+  closest(selector) {
+    for (let node = this; node; node = node.parentElement) if (node.matches(selector)) return node;
+    return null;
+  }
+  querySelectorAll(selector) {
+    return this.children.flatMap(child => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+
+  focus() { if (this.isConnected && !this.closest("[hidden]")) document.activeElement = this; }
+  click() { this.dispatch("click"); }
+  getClientRects() { return this.closest("[hidden]") ? [] : [this.getBoundingClientRect()]; }
+  getBoundingClientRect() {
+    const { top, height } = place(this);
+    return { top: top - page.scrollY, bottom: top - page.scrollY + height, left: 0, width: page.width, height };
+  }
+  scrollIntoView({ block = "start" } = {}) {
+    const { top, bottom, height } = this.getBoundingClientRect();
+    if (block === "center") {
+      window.scrollBy({ top: top - (page.height - height) / 2 });
+    } else if (block === "start" || top < 0) {
+      window.scrollBy({ top });
+    } else if (bottom > page.height) {
+      window.scrollBy({ top: bottom - page.height });
+    }
+  }
+
+  // Media elements
+  paused = true;
+  currentTime = 0;
+  duration = NaN;
+  play() {
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() { this.paused = true; }
+  load() {}
+}
+
+// A selector is a list of paths, a path is a list of tests from the ancestor to the element.
+const selectors = new Map();
+function parseSelector(selector) {
+  if (!selectors.has(selector)) {
+    selectors.set(selector, selector.split(",").map(path => path.trim().split(/\s+/).map(parseCompound)));
+  }
+  return selectors.get(selector);
+}
+
+function parseCompound(compound) {
+  const pieces = compound.match(/:not\(.+?\)|:[\w-]+|#[\w-]+|\.[\w-]+|\[[^\]]+\]|^[\w-]+/g).map(parsePiece);
+  return element => pieces.every(isMatch => isMatch(element));
+}
+
+function parsePiece(piece) {
+  if (piece.startsWith(":not(")) {
+    const excluded = parseCompound(piece.slice(5, -1));
+    return element => !excluded(element);
+  }
+  if (piece.startsWith(":")) return () => false;   // :hover and :popover-open
+  if (piece.startsWith("#")) return element => element.id === piece.slice(1);
+  if (piece.startsWith(".")) return element => element.classList.contains(piece.slice(1));
+  if (!piece.startsWith("[")) return element => element.tag === piece;
+  const [, name, value] = piece.match(/^\[([\w-]+)(?:="?([^"]*)"?)?\]$/);
+  return element => (value === undefined ? element.hasAttribute(name) : element.getAttribute(name) === value);
+}
+
+function matchesPath(element, path) {
+  if (!path.at(-1)(element)) return false;
+  if (path.length === 1) return true;
+  for (let node = element.parentElement; node; node = node.parentElement) if (matchesPath(node, path.slice(0, -1))) return true;
+  return false;
+}
+
+function parse(html) {
+  const root = new Element("root");
+  let parent = root;
+  for (const [, closing, tag, attributes, text] of html.matchAll(/<(\/?)([a-z][\w-]*)([^>]*)>|([^<]+)/gi)) {
+    if (text) {
+      parent.nodes.push(text);
+    } else if (closing) {
+      parent = parent.parentElement;
+    } else {
+      const element = new Element(tag.toLowerCase());
+      for (const [, name, value = ""] of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) element.setAttribute(name, value);
+      parent.append(element);
+      if (!VOID_TAGS.has(element.tag) && !attributes.endsWith("/")) parent = element;
+    }
+  }
+  return root.nodes.map(node => {
+    if (node instanceof Element) node.parentElement = null;
+    return node;
+  });
+}
+
+// ---- Layout: the controls, then each card and the player on a row of its own ----
+
+function mediaHeight() {
+  return Object.entries(MEDIA_HEIGHT).find(([id]) => !document.querySelector("#" + id).hidden)?.[1] ?? 0;
+}
+
+function rowHeight(row) {
+  if (row.hidden) return 0;
+  return row.id === "library-player" ? mediaHeight() + PLAYER_CONTROLS_HEIGHT : page.cardHeight;
+}
+
+function place(element) {
+  if (element.closest("[hidden]")) return { top: 0, height: 0 };
+  if (element.matches(".library-controls") || element.closest(".library-controls")) {
+    return { top: page.bannerHeight + CONTROLS.top, height: CONTROLS.height };
+  }
+  const row = element.closest(".library-card, #library-player");
+  if (!row) return { top: 0, height: 0 };
+  let top = page.bannerHeight + GRID_TOP;
+  for (const other of row.parentElement.children) {
+    if (other === row) break;
+    top += rowHeight(other);
+  }
+  return { top, height: element.id === "pl-media" || element.tag === "video" || element.tag === "audio" ? mediaHeight() : rowHeight(row) };
+}
+
+function scrollTo(top) {
+  const end = page.bannerHeight + GRID_TOP + document.querySelector("#library-cards").children.reduce((sum, row) => sum + rowHeight(row), 0) + PAGE_END;
+  page.scrollY = Math.min(Math.max(0, top), Math.max(0, end - page.height));
+}
+
+// ---- The browser around the page ----
+
+const markup = readFileSync(new URL("../../static/index.html", import.meta.url), "utf8");
+globalThis.window = new class extends Events {
+  get innerWidth() { return page.width; }
+  get innerHeight() { return page.height; }
+  get scrollY() { return page.scrollY; }
+  scrollBy({ top }) { scrollTo(page.scrollY + top); }
+  matchMedia() { return { matches: true }; }   // reduced motion: every scroll ends at once
+}();
+globalThis.document = Object.assign(new Element("document"), {
+  hidden: false, fullscreenElement: null, createElement: tag => new Element(tag),
+  exitFullscreen: () => leaveFullscreen(),
+});
+document.append(...parse(markup.slice(markup.indexOf("<body>"), markup.indexOf("</body>")) + "</body>"));
+document.body = document.querySelector("body");
+document.documentElement = document.body;
+document.activeElement = document.body;
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.IntersectionObserver = class {
+  observe() {}
+  unobserve() {}
+};
+const resizeListeners = [];
+globalThis.ResizeObserver = class {
+  constructor(listener) { this.listener = listener; }
+  observe() { resizeListeners.push(this.listener); }
+};
+globalThis.setInterval = () => 0;
+globalThis.fetch = async url => ({ ok: url === "/api/library", status: 404, json: async () => page.files });
+
+// ---- What a test does ----
+
+export const find = selector => document.querySelector(selector);
+export const player = () => find("#library-player");
+export const card = path => find(`.library-play[data-play="${path}"]`).closest(".library-card");
+export const topOf = element => element.getBoundingClientRect().top;
+export const pathAbovePlayer = () => {
+  let row = player().previousElementSibling;
+  while (row?.hidden) row = row.previousElementSibling;
+  return row?.querySelector(".library-play").dataset.play;
+};
+
+// The browser reports a scroll after it happened.
+export function scrollPage(top) {
+  scrollTo(top);
+  window.dispatch("scroll");
+}
+
+export function center(path) {
+  card(path).scrollIntoView({ block: "center" });
+  window.dispatch("scroll");
+}
+
+export function choose(id, value) {
+  find("#" + id).value = value;
+  find("#" + id).dispatch(id === "library-search" ? "input" : "change");
+}
+
+export function resize(width, cardHeight) {
+  Object.assign(page, { width, cardHeight });
+  window.dispatch("resize");
+}
+
+export function showBanner(height) {
+  page.bannerHeight = height;
+  for (const listener of resizeListeners) listener();
+}
+
+export function enterFullscreen() {
+  document.fullscreenElement = find("#pl-video");
+  document.dispatch("fullscreenchange");
+}
+
+export function leaveFullscreen() {
+  document.fullscreenElement = null;
+  window.dispatch("resize");
+  document.dispatch("fullscreenchange");
+}
+
+// The file being played ends, or cannot be read.
+export function finishFile(error = null) {
+  const media = ["#pl-video", "#pl-audio"].map(find).find(element => !element.hidden);
+  Object.assign(media, { ended: !error, error });
+  media.dispatch(error ? "error" : "ended");
+  Object.assign(media, { ended: false, error: null });
+}

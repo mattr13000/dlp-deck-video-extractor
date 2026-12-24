@@ -99,6 +99,7 @@ export default {
   library_clear: "Clear search and filter",
   library_video: "Video",
   library_audio: "Audio",
+  library_now_playing: "▶ Now playing",
   tab_queue: "Queue", tab_history: "History", tab_settings: "Settings",
   clear_finished: "Clear finished", clear_history: "Clear history",
   clear_history_confirm: "Clear the history? (files stay on disk)",

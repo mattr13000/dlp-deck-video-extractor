@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-24 (Play Library files inside the page, after review)
+- What: Keep the player under the card of the file being played, in full screen too, hold what the user looks at still during every change of the page, scroll smoothly to the video, and test these rules on a page in memory.
+- Why: The review found that the page jumped on Close, automatic next, sort and search, and that the player stayed under the wrong card. The user asked for a player that follows the file and for a smooth scroll.
+- Next: Listen to the player with a screen reader.
+
 ## APP-24 (Play Library files inside the page)
 - What: Move the player with the playback queue, preserve the visible Library row during playback changes, and keep search and sort controls in view.
 - Why: Keep browsing and playback stable when the player changes height or location.

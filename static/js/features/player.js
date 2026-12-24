@@ -4,8 +4,7 @@ import { $, onClick } from "../core/dom.js";
 import { baseName, fileUrl, fmtTime, VIDEO_EXT } from "../core/format.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import {
-  closeInline, inlineOpen, mountInline, placeInline,
-  preserveLibraryView, transitionInline, updateInlineMedia, initInline,
+  closeInline, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
 } from "./inline-player.js";
 import { visibleLibraryItems } from "./library.js";
 import { passageTarget, PlayQueue, setPassagePoint } from "./play-queue.js";
@@ -107,7 +106,7 @@ function rememberMedia() {
   for (const key of Object.keys(mediaPrefs)) mediaPrefs[key] = source.media[key];
 }
 
-function stopMedia(keepVisible = false) {
+function stopMedia() {
   if (!source) return;
   rememberMedia();
   const { media, events } = source;
@@ -117,7 +116,10 @@ function stopMedia(keepVisible = false) {
   media.removeAttribute("src");
   // Resetting the element also discards pending events from its old resource.
   media.load();
-  if (!keepVisible) media.hidden = true;
+}
+
+function showMedia(shown) {
+  for (const media of [$("#pl-video"), $("#pl-audio")]) media.hidden = media !== shown;
 }
 
 function isCurrent(entry) {
@@ -133,7 +135,7 @@ function fail(entry) {
   if (repeat !== "one" && playbackPrefs.automatic && queued && queue.move(direction, repeat === "all")) {
     playCurrent("player_skipped", entry.name);
   } else {
-    preserveLibraryView(() => {
+    holdView(() => {
       updateControls();
       announce(queued && queue.failed.size === queue.items.length
         ? "player_none_playable" : "player_failed", entry.name);
@@ -145,7 +147,7 @@ function attemptPlay(entry) {
   entry.media.play().catch(error => {
     if (!isCurrent(entry) || error.name === "AbortError") return;
     if (error.name === "NotAllowedError") {
-      announce("player_paused", entry.name);
+      holdView(() => announce("player_paused", entry.name));
       return;
     }
     fail(entry);
@@ -189,15 +191,17 @@ function startCurrent(message = "player_selected", ...args) {
   const mediaFocused = document.activeElement === source?.media;
   const { path, name = baseName(path) } = queue.current;
   const media = $(VIDEO_EXT.test(path) ? "#pl-video" : "#pl-audio");
-  stopMedia(source?.media === media);
+  stopMedia();
   passage = {};
   const entry = { media, name, events: new AbortController(), failed: false };
   source = entry;
   $("#pl-title").textContent = name;
   showCurrent();
   announce(message, ...args, name);
-  media.hidden = false;
-  if (inlineOpen()) updateInlineMedia(entry, queue.current);
+  showMedia(media);
+  if (inlineOpen()) showInlineFile(entry, queue.current);
+  // Music has nothing to show in the full screen of a video.
+  if (document.fullscreenElement && document.fullscreenElement !== media) document.exitFullscreen();
   if (mediaFocused) media.focus({ preventScroll: true });
   Object.assign(media, mediaPrefs);
   const options = { signal: entry.events.signal };
@@ -214,14 +218,15 @@ function startCurrent(message = "player_selected", ...args) {
 
 function playCurrent(...notice) {
   if (inlineOpen()) {
-    transitionInline(queue.current.path, () => startCurrent(...notice));
+    followInline(() => startCurrent(...notice));
   } else {
     startCurrent(...notice);
   }
 }
 
-export function renameQueuedLibraryFile(path, newPath) {
-  if (!inlineOpen()) return;
+// The queue is a snapshot: tell it when the user renames a file that comes later.
+export function renameQueuedFile(path, newPath) {
+  if (!queue) return;
   for (const item of queue.items) {
     if (item.path !== path) continue;
     item.path = newPath;
@@ -257,9 +262,7 @@ export function openPlayer(opener, selection) {
   rows = [];
   if (queued && !library) renderQueue();
   if (library) {
-    mountInline();
-    const card = opener.closest(".library-card");
-    placeInline(card, startCurrent);
+    openInline(opener.closest(".library-card"), startCurrent);
     source.media.focus({ preventScroll: true });
     return;
   }
@@ -274,6 +277,7 @@ export function openPlayer(opener, selection) {
 
 function resetPlayer() {
   stopMedia();
+  showMedia();
   queue = null;
   passage = {};
   rows = [];

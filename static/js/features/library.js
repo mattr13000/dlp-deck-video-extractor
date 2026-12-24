@@ -4,10 +4,7 @@ import { $ } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { onFilesChanged } from "./files.js";
-import {
-  inlineOpen, libraryAnchorPath, markPlayingCard, preserveLibraryControls,
-  preserveLibraryView,
-} from "./inline-player.js";
+import { countCardsBeforePlayer, holdView, inlineOpen, markPlayingCard, playingPath } from "./inline-player.js";
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -117,7 +114,8 @@ function createCard(item) {
     <span class="library-cover" aria-hidden="true"><img alt="" data-path="${esc(item.path)}"></span>
     <span class="library-title">${esc(item.name)}</span>
     </button>
-    <div class="sub"><span data-i18n="library_${item.kind}"></span>
+    <div class="sub"><span class="library-kind" data-i18n="library_${item.kind}"></span>
+    <span class="library-now" data-i18n="library_now_playing"></span>
     <span class="library-duration"></span><time></time></div>
     <button type="button" class="btn small ghost library-menu" data-file-menu="${esc(item.path)}"
       popovertarget="file-menu" aria-haspopup="menu"><span aria-hidden="true">⋮</span></button>`;
@@ -194,19 +192,8 @@ function applyOrder() {
     entry.card.hidden = !show;
     if (!show) visible.delete(entry);
   }
-  const player = inlineOpen() ? $("#library-player") : null;
-  let boundary = ordered.indexOf(libraryAnchorPath()) + 1;
-  if (player && !boundary) {
-    boundary = Math.min(ordered.length, [...grid.children].indexOf(player));
-  }
-  // Arrange both sides of the player without ever removing it from the grid.
-  orderCards(grid, ordered.slice(boundary), null);
-  if (player) orderCards(grid, ordered.slice(0, boundary), player);
-  markPlayingCard();
-  if (hadFocus && (focused.closest("[hidden]") || document.activeElement !== focused)) {
-    const target = focused.closest("[hidden]") ? $("#library-search") : focused;
-    target.focus({ preventScroll: true });
-  }
+  arrangeCards();
+  if (hadFocus && focused.closest("[hidden]")) $("#library-search").focus({ preventScroll: true });
   const clear = $("#library-clear");
   const { search, filter } = controls();
   const canClear = cards.size > 0 && !ordered.length && Boolean(search.trim() || filter !== "all");
@@ -216,6 +203,27 @@ function applyOrder() {
   durationCursor = 0;
   schedulePreview();
   announce();
+}
+
+// Put the shown cards in order. Moving the player would interrupt the video and leave full screen, so
+// the player stays where it is and the cards are arranged around it.
+export function arrangeCards() {
+  const grid = $("#library-cards");
+  const focused = document.activeElement;
+  const hadFocus = grid.contains(focused);
+  const player = inlineOpen() ? $("#library-player") : null;
+  const count = player ? countCardsBeforePlayer(ordered, playingPath(), findNeighbourPath(player)) : ordered.length;
+  orderCards(grid, ordered.slice(count), null);
+  orderCards(grid, ordered.slice(0, count), player);
+  // A card loses the focus when it moves.
+  if (hadFocus && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  markPlayingCard();
+}
+
+function findNeighbourPath(player) {
+  let card = player.previousElementSibling;
+  while (card?.hidden) card = card.previousElementSibling;
+  return card?.querySelector(".library-play").dataset.play;
 }
 
 function orderCards(grid, paths, before) {
@@ -235,7 +243,7 @@ function orderCards(grid, paths, before) {
 
 function applyDeferredOrder() {
   const grid = $("#library-cards");
-  if (deferOrder && !grid.matches(":hover") && !grid.contains(document.activeElement)) preserveLibraryView(applyOrder);
+  if (deferOrder && !grid.matches(":hover") && !grid.contains(document.activeElement)) holdView(applyOrder);
 }
 
 function updateResults(items) {
@@ -263,12 +271,14 @@ export function refreshLibrary() {
   announce();
   if (!listRequest) {
     listRequest = api("/api/library").then(items => {
-      preserveLibraryView(() => updateResults(items));
+      holdView(() => updateResults(items));
     }).catch(error => {
       const unavailable = error.data?.code === "library_unavailable";
-      if (unavailable) preserveLibraryView(() => updateResults([]));
-      status = unavailable ? "library_unavailable" : "library_error";
-      announce();
+      holdView(() => {
+        if (unavailable) updateResults([]);
+        status = unavailable ? "library_unavailable" : "library_error";
+        announce();
+      });
     }).finally(() => { listRequest = null; });
   }
   return listRequest;
@@ -292,21 +302,21 @@ export function initLibrary() {
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
       announceTimer = null;
-      announce();
+      holdView(announce, search);
     }, 300);
-    preserveLibraryControls(applyOrder, search);
+    holdView(applyOrder, search);
   });
   for (const id of ["library-sort", "library-filter"]) {
     $("#" + id).addEventListener("change", () => {
       savePrefs();
-      preserveLibraryControls(applyOrder, $("#" + id));
+      holdView(applyOrder, $("#" + id));
     });
   }
   $("#library-clear").addEventListener("click", () => {
     search.value = "";
     $("#library-filter").value = "all";
     savePrefs();
-    preserveLibraryControls(applyOrder, search);
+    holdView(applyOrder, search);
   });
   $("#library-cards").addEventListener("pointerleave", applyDeferredOrder);
   $("#library-cards").addEventListener("focusout", () => queueMicrotask(applyDeferredOrder));
@@ -317,6 +327,6 @@ export function initLibrary() {
   });
   onLangChange(() => {
     for (const entry of cards.values()) updateCard(entry, entry.item);
-    preserveLibraryView(applyOrder);
+    holdView(applyOrder);
   });
 }

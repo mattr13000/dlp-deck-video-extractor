@@ -14,4 +14,8 @@
 .library-cover img.ready { visibility: visible; }
 .library-title { font-weight: 600; overflow-wrap: anywhere; }
 .library-card .sub { grid-area: 3 / 1 / 4 / 3; align-content: start; }
+.library-card:has([aria-current]) { border-color: var(--accent); }
+.library-now { color: var(--accent); }
+/* The label takes the place of the type and the date, so that the row keeps its height. */
+.library-card:has([aria-current]) :is(.library-kind, time), .library-card:not(:has([aria-current])) .library-now { display: none; }
 .library-menu { grid-area: 2 / 2; align-self: start; font-size: 18px; line-height: 1; }
