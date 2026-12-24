@@ -3,7 +3,7 @@
 #player video, #player audio { width: 100%; }
 #player video { max-height: 46vh; background: var(--video-surface); border-radius: var(--radius); }
 #pl-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#pl-status, #player > .hint { margin-block: 8px; overflow-wrap: anywhere; }
+#pl-status, #pl-body > .hint { margin-block: 8px; overflow-wrap: anywhere; }
 #pl-status:empty { margin: 0; }
 #pl-queue .row, #pl-loop { flex-wrap: wrap; }
 #pl-loop button { white-space: normal; }
@@ -20,3 +20,34 @@
 #pl-list button { width: 100%; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 #pl-list button span { color: var(--warn); }
 #pl-list button span:not(:empty)::before { content: " · "; }
+
+/* The Library region shares the main player controls with the dialog. */
+html:has(.library-with-player) { container-type: inline-size; overflow-anchor: none; }
+.library-with-player { padding-bottom: 65vh; }
+.library-with-player .library-grid { grid-auto-flow: row dense; }
+.library-play[aria-current="true"] { outline: 2px solid var(--accent); }
+#library-player {
+  grid-column: 1 / -1; margin-inline: calc(50% - 50cqw); min-width: 0;
+  background: var(--panel); color-scheme: dark;
+}
+#library-player #pl-body { display: flex; flex-direction: column; }
+#library-player #pl-media { order: -1; background: var(--video-surface); }
+#library-player video { display: block; width: 100%; height: calc(100dvh - 100px); object-fit: contain; }
+#library-player #pl-heading, #library-player #pl-loop, #library-player #pl-queue,
+#library-player #pl-status, #library-player .hint { margin-inline: auto; width: min(940px, 94%); }
+#library-player #pl-heading { min-height: 64px; padding-block: 8px; }
+#library-player #pl-description { flex: 1; min-width: 0; }
+#library-player #pl-meta { margin: 4px 0 0; }
+#library-player #pl-queue { margin-block: 8px; }
+#library-player.library-audio-player { margin-inline: 0; padding: 8px; }
+.library-audio-player #pl-media { display: flex; align-items: center; gap: 12px; padding: 8px; }
+.library-audio-player audio { flex: 1; min-width: 0; }
+#pl-cover { width: 52px; height: 52px; border-radius: var(--radius); object-fit: cover; }
+#library-playing {
+  position: fixed; inset: auto 16px 76px auto; z-index: 9;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px);
+  padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+#library-playing-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#player #pl-meta { display: none; }
+#player #pl-description { flex: 1; min-width: 0; }

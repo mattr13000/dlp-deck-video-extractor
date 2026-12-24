@@ -42,6 +42,8 @@ export default {
   rename_field_label: "Nouveau nom de fichier",
   links_label: "Liens vidéo",
   tabs_label: "Téléchargements et réglages",
+  player_back: "Retour à la vidéo",
+  player_pause: "Pause",
   player_label: "Lecteur multimédia",
   player_previous: "Précédent",
   player_next: "Suivant",

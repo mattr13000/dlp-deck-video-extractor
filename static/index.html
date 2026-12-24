@@ -203,10 +203,14 @@
 </div>
 
 <dialog id="player" data-i18n-label="player_label">
-  <div class="row"><strong id="pl-title"></strong>
+  <div id="pl-body">
+  <div class="row" id="pl-heading"><div id="pl-description"><strong id="pl-title"></strong><p id="pl-meta" class="hint"></p></div>
     <button class="btn small" id="pl-close" data-i18n="close"></button></div>
+  <div id="pl-media">
+  <img id="pl-cover" alt="" hidden>
   <video id="pl-video" controls playsinline hidden></video>
   <audio id="pl-audio" controls hidden></audio>
+  </div>
   <div class="row" id="pl-loop">
     <button class="btn small" id="pl-repeat"></button>
     <button class="btn small" id="pl-a"></button>
@@ -225,7 +229,16 @@
     <p class="hint" data-i18n="player_queue_shortcuts"></p>
   </section>
   <p class="hint" data-i18n="player_shortcuts"></p>
+  </div>
 </dialog>
+<section id="library-player" aria-labelledby="pl-title" hidden></section>
+<div id="library-playing" role="group" data-i18n-label="player_label" hidden>
+  <span id="library-playing-title"></span>
+  <span id="library-playing-time"></span>
+  <button class="btn small" id="library-pause"></button>
+  <button class="btn small" id="library-back" data-i18n="player_back"></button>
+  <button class="btn small" id="library-stop" data-i18n="close"></button>
+</div>
 
 <dialog id="playlist-dialog" class="narrow" aria-labelledby="playlist-dialog-title">
   <form id="playlist-form" novalidate>

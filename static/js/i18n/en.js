@@ -42,6 +42,8 @@ export default {
   rename_field_label: "New file name",
   links_label: "Video links",
   tabs_label: "Downloads and settings",
+  player_back: "Back to video",
+  player_pause: "Pause",
   player_label: "Media player",
   player_previous: "Previous",
   player_next: "Next",

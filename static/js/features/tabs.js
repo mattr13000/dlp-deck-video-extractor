@@ -3,6 +3,7 @@ import { $, $$ } from "../core/dom.js";
 import { refreshHistory } from "./history.js";
 import { refreshLibrary } from "./library.js";
 import { refreshPlaylists } from "./playlists.js";
+import { stopLibraryPlayer } from "./player.js";
 import { refreshStatus } from "./status.js";
 
 const TABS = ["queue", "history", "library", "playlists", "settings"];
@@ -24,6 +25,7 @@ export function showTab(name) {
     b.setAttribute("aria-selected", String(selected));
     b.tabIndex = selected ? 0 : -1;
   });
+  if (name !== "library") stopLibraryPlayer();
   for (const tab of TABS) $("#tab-" + tab).hidden = tab !== name;
   if (focusInTabs) $("#select-" + name).focus();
   if (name === "history") refreshHistory();

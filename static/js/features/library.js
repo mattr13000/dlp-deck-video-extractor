@@ -4,6 +4,7 @@ import { $ } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { onFilesChanged } from "./files.js";
+import { inlineOpen, libraryAnchorPath, markPlayingCard, preserveLibraryView } from "./inline-player.js";
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -190,17 +191,15 @@ function applyOrder() {
     entry.card.hidden = !show;
     if (!show) visible.delete(entry);
   }
-  let cursor = grid.firstElementChild;
-  for (const path of ordered) {
-    const entry = cards.get(path);
-    while (cursor?.hidden) cursor = cursor.nextElementSibling;
-    if (entry.card !== cursor) grid.insertBefore(entry.card, cursor);
-    if (!entry.observing) {
-      observer.observe(entry.card);
-      entry.observing = true;
-    }
-    cursor = entry.card.nextElementSibling;
+  const player = inlineOpen() ? $("#library-player") : null;
+  let boundary = ordered.indexOf(libraryAnchorPath()) + 1;
+  if (player && !boundary) {
+    boundary = Math.min(ordered.length, [...grid.children].indexOf(player));
   }
+  // Arrange both sides of the player without ever removing it from the grid.
+  orderCards(grid, ordered.slice(boundary), null);
+  if (player) orderCards(grid, ordered.slice(0, boundary), player);
+  markPlayingCard();
   if (hadFocus && (focused.closest("[hidden]") || document.activeElement !== focused)) {
     const target = focused.closest("[hidden]") ? $("#library-search") : focused;
     target.focus({ preventScroll: true });
@@ -216,9 +215,24 @@ function applyOrder() {
   announce();
 }
 
+function orderCards(grid, paths, before) {
+  let cursor = before;
+  for (const path of paths.toReversed()) {
+    const entry = cards.get(path);
+    if (entry.card.parentElement !== grid || entry.card.nextElementSibling !== cursor) {
+      grid.insertBefore(entry.card, cursor);
+    }
+    if (!entry.observing) {
+      observer.observe(entry.card);
+      entry.observing = true;
+    }
+    cursor = entry.card;
+  }
+}
+
 function applyDeferredOrder() {
   const grid = $("#library-cards");
-  if (deferOrder && !grid.matches(":hover") && !grid.contains(document.activeElement)) applyOrder();
+  if (deferOrder && !grid.matches(":hover") && !grid.contains(document.activeElement)) preserveLibraryView(applyOrder);
 }
 
 function updateResults(items) {
@@ -246,10 +260,10 @@ export function refreshLibrary() {
   announce();
   if (!listRequest) {
     listRequest = api("/api/library").then(items => {
-      updateResults(items);
+      preserveLibraryView(() => updateResults(items));
     }).catch(error => {
       const unavailable = error.data?.code === "library_unavailable";
-      if (unavailable) updateResults([]);
+      if (unavailable) preserveLibraryView(() => updateResults([]));
       status = unavailable ? "library_unavailable" : "library_error";
       announce();
     }).finally(() => { listRequest = null; });
@@ -277,19 +291,19 @@ export function initLibrary() {
       announceTimer = null;
       announce();
     }, 300);
-    applyOrder();
+    preserveLibraryView(applyOrder);
   });
   for (const id of ["library-sort", "library-filter"]) {
     $("#" + id).addEventListener("change", () => {
       savePrefs();
-      applyOrder();
+      preserveLibraryView(applyOrder);
     });
   }
   $("#library-clear").addEventListener("click", () => {
     search.value = "";
     $("#library-filter").value = "all";
     savePrefs();
-    applyOrder();
+    preserveLibraryView(applyOrder);
   });
   $("#library-cards").addEventListener("pointerleave", applyDeferredOrder);
   $("#library-cards").addEventListener("focusout", () => queueMicrotask(applyDeferredOrder));
@@ -300,6 +314,6 @@ export function initLibrary() {
   });
   onLangChange(() => {
     for (const entry of cards.values()) updateCard(entry, entry.item);
-    applyOrder();
+    preserveLibraryView(applyOrder);
   });
 }

@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-24 (Play Library files inside the page)
+- What: Play Library files beneath their cards with shared playback controls and an off-screen return bar.
+- Why: Keep the Library browsable during playback and keep the video mounted during refreshes.
+- Next: Verify the player with a screen reader.
+
 ## APP-23 (Load every Library thumbnail that comes into view)
 - What: Request the thumbnail of cards that touched the screen edge first, try again after a temporary failure, and let more connections wait at the server.
 - Why: Some Library cards stayed without their thumbnail, although the server had it.
