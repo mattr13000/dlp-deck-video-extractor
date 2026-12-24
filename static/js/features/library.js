@@ -302,21 +302,21 @@ export function initLibrary() {
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
       announceTimer = null;
-      holdView(announce, search);
+      holdView(announce);
     }, 300);
-    holdView(applyOrder, search);
+    holdView(applyOrder);
   });
   for (const id of ["library-sort", "library-filter"]) {
     $("#" + id).addEventListener("change", () => {
       savePrefs();
-      holdView(applyOrder, $("#" + id));
+      holdView(applyOrder);
     });
   }
   $("#library-clear").addEventListener("click", () => {
     search.value = "";
     $("#library-filter").value = "all";
     savePrefs();
-    holdView(applyOrder, search);
+    holdView(applyOrder);
   });
   $("#library-cards").addEventListener("pointerleave", applyDeferredOrder);
   $("#library-cards").addEventListener("focusout", () => queueMicrotask(applyDeferredOrder));

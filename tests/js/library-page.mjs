@@ -22,19 +22,27 @@ const kebab = name => name.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase(
 class Events {
   listeners = [];
 
-  addEventListener(type, listener, { signal, once } = {}) {
-    this.listeners.push({ type, listener, signal, once });
+  addEventListener(type, listener, options) {
+    const { signal, once, capture = options === true } = options ?? {};
+    this.listeners.push({ type, listener, signal, once, capture });
   }
 
   dispatch(type, init = {}) {
     const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
-    for (let node = this; node; node = node.parentElement ?? (node === window ? null : node === document ? window : document)) {
+    const path = [];
+    for (let node = this; node; node = node.parentElement ?? (node === window ? null : node === document ? window : document)) path.push(node);
+    for (const node of path.toReversed()) node.notify(event, true);
+    for (const node of path) {
       node["on" + type]?.(event);
-      for (const entry of [...node.listeners]) {
-        if (entry.type !== type || entry.signal?.aborted) continue;
-        if (entry.once) node.listeners.splice(node.listeners.indexOf(entry), 1);
-        entry.listener(event);
-      }
+      node.notify(event, false);
+    }
+  }
+
+  notify(event, capture) {
+    for (const entry of [...this.listeners]) {
+      if (entry.type !== event.type || entry.capture !== capture || entry.signal?.aborted) continue;
+      if (entry.once) this.listeners.splice(this.listeners.indexOf(entry), 1);
+      entry.listener(event);
     }
   }
 }
@@ -143,7 +151,8 @@ class Element extends Events {
   select() {}
   click() { this.dispatch("click"); }
   get offsetHeight() { return place(this).height; }
-  getClientRects() { return this.closest("[hidden]") ? [] : [this.getBoundingClientRect()]; }
+  get scrollHeight() { return pageHeight(); }
+  getClientRects() { return !this.isConnected || this.closest("[hidden]") ? [] : [this.getBoundingClientRect()]; }
   getBoundingClientRect() {
     const { top, height } = place(this);
     return { top: top - page.scrollY, bottom: top - page.scrollY + height, left: 0, width: page.width, height };
@@ -263,7 +272,7 @@ function place(element) {
   if (!element.isConnected || element.closest("[hidden]")) return { top: 0, height: 0 };
   if (element.matches(".page")) return { top: 0, height: pageHeight() };
   if (element.id === "urls") return { top: page.bannerHeight + LINK_FIELD.top, height: LINK_FIELD.height };
-  if (element.matches(".library-controls") || element.closest(".library-controls")) {
+  if (element.closest(".library-controls") || element.id === "library-clear") {
     return { top: heightAboveTabs() + CONTROLS.top, height: CONTROLS.height };
   }
   const row = element.closest(".library-card, #library-player");
@@ -318,9 +327,17 @@ globalThis.ResizeObserver = class {
 globalThis.setInterval = () => 0;
 globalThis.fetch = async (url, { body } = {}) => {
   if (!page.answers[url]) return { ok: url === "/api/library", status: 404, json: async () => page.files };
-  const answer = page.answers[url](JSON.parse(body));
-  return { ok: true, status: 200, json: async () => answer };
+  const { status = 200, ...answer } = page.answers[url](JSON.parse(body));
+  return { ok: status === 200, status, json: async () => answer };
 };
+const FRAME_MS = 16;
+let frameCount = 0;
+let frameCallbacks = [];
+globalThis.requestAnimationFrame = callback => {
+  frameCallbacks.push(callback);
+  return callback;
+};
+globalThis.cancelAnimationFrame = callback => { frameCallbacks = frameCallbacks.filter(other => other !== callback); };
 
 // ---- What a test does ----
 
@@ -334,20 +351,37 @@ export const pathAbovePlayer = () => {
   return row?.querySelector(".library-play").dataset.play;
 };
 
-// The browser reports a scroll after it happened.
-export function scrollPage(top) {
-  scrollTo(top);
+// The browser reports a scroll in the next frame, before the callbacks of that frame.
+export function nextFrame() {
   window.dispatch("scroll");
+  frameCount++;
+  for (const callback of frameCallbacks.splice(0)) callback(frameCount * FRAME_MS);
+}
+
+// The user scrolls, in a frame of its own.
+export function scrollPage(top) {
+  nextFrame();
+  scrollTo(top);
+  nextFrame();
 }
 
 export function center(path) {
-  card(path).scrollIntoView({ block: "center" });
-  window.dispatch("scroll");
+  const { top, bottom } = card(path).getBoundingClientRect();
+  scrollPage(page.scrollY + (top + bottom - page.height) / 2);
 }
 
 export function choose(id, value) {
-  find("#" + id).value = value;
-  find("#" + id).dispatch(id === "library-search" ? "input" : "change");
+  const field = find("#" + id);
+  field.value = value;
+  field.dispatch("input");
+  if (field.tag === "select") field.dispatch("change");
+}
+
+// A press with the pointer. click() alone is a press with the keyboard.
+export function tap(element) {
+  element.dispatch("pointerdown");
+  element.focus();
+  element.click();
 }
 
 export function resize(width, cardHeight) {

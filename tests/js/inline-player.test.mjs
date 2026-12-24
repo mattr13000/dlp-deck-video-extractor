@@ -1,10 +1,10 @@
 // Playback inside the Library page: where the player goes, what stays in place, what gets the focus and
 // what stops the file.
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import {
-  card, center, choose, enterFullscreen, find, finishFile, leaveFullscreen, openMenu, page, pathAbovePlayer, player,
-  press, resize, scrollPage, showBanner, showPreview, topOf,
+  card, center, choose, enterFullscreen, find, finishFile, leaveFullscreen, nextFrame, openMenu, page, pathAbovePlayer,
+  player, press, resize, scrollPage, showBanner, showPreview, tap, topOf,
 } from "./library-page.mjs";
 import { initFileMenu } from "../../static/js/features/file-menu.js";
 import { initFiles } from "../../static/js/features/files.js";
@@ -19,6 +19,8 @@ const numbers = Array.from({ length: 60 }, (_, index) => String(index + 1).padSt
 const file = (path, modified) => ({
   path, name: path, kind: path.endsWith("3") ? "audio" : "video", duration: 8, modified, version: path,
 });
+
+const FILES = numbers.map((number, index) => file(clip(number), 1000 - index));
 
 Object.assign(find("#library-sort"), { value: "newest" });
 Object.assign(find("#library-filter"), { value: "all" });
@@ -37,7 +39,7 @@ beforeEach(async () => {
   find("#tab-library").hidden = false;
   document.activeElement = document.body;
   Object.assign(page, { height: 720, bannerHeight: 0, previewHeight: 0, answers: {} });
-  page.files = numbers.map((number, index) => file(clip(number), 1000 - index));
+  page.files = FILES;
   choose("library-sort", "newest");
   choose("library-filter", "all");
   choose("library-search", "");
@@ -48,8 +50,8 @@ beforeEach(async () => {
 
 function play(number) {
   center(clip(number));
-  card(clip(number)).querySelector(".library-play").click();
-  window.dispatch("scroll");
+  tap(card(clip(number)).querySelector(".library-play"));
+  nextFrame();
 }
 
 function clickCard(number) {
@@ -69,6 +71,12 @@ async function changeFile(number, command, form) {
 }
 
 const markedPath = () => find(".library-play[aria-current]")?.dataset.play;
+
+async function addFile(name) {
+  page.files = [file(name, 2000 + page.files.length), ...page.files];
+  await refreshLibrary();
+  assert.ok(card(name).isConnected);
+}
 
 function assertStays(path, change) {
   const top = topOf(card(path));
@@ -180,11 +188,6 @@ test("music ends the full screen of a video", () => {
 });
 
 test("a new file keeps in place the video, the card or the controls on screen", async () => {
-  const addFile = async name => {
-    page.files = [file(name, 2000), ...page.files];
-    await refreshLibrary();
-    assert.ok(card(name).isConnected);
-  };
   play("10");
   page.detached.length = 0;
   await addFile("new-1.mp4");
@@ -263,15 +266,25 @@ test("a banner that appears above the tabs moves neither the video nor the card 
   assertStays(clip("33"), () => showBanner(0));
 });
 
-test("a link preview or a banner does not move a page at the top", () => {
+test("a link preview or a banner does not move a page at the top, unless it would move a control in use", () => {
   play("10");
   scrollPage(0);
-  find("#urls").focus();
   for (const change of [showPreview, showBanner]) {
     for (const height of [156, 86, 0]) {
       change(height);
       assert.equal(page.scrollY, 0);
     }
+  }
+  for (const control of ["#urls", "#library-search"].map(find)) {
+    tap(control);
+    const top = topOf(control);
+    for (const change of [showPreview, showBanner]) {
+      for (const height of [156, 86, 0]) {
+        change(height);
+        assert.equal(topOf(control), top);
+      }
+    }
+    assert.equal(page.scrollY, 0);
   }
 });
 
@@ -434,6 +447,37 @@ test("the file being played is released before the server renames or deletes it"
   }
 });
 
+test("a file that the server still holds after playback is renamed or deleted at the next try", async t => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+  for (const [command, route, form, code] of [
+    ["rename", "/api/rename", "#rename-form", "rename_failed"], ["delete", "/api/delete", "#delete-form", "trash_failed"],
+  ]) {
+    const held = { status: 409, code, error: "still open" };
+    const done = { path: clip("10") };
+    for (const [name, number, answers, tries, shown] of [
+      ["released in time", "10", [held, held, done], 3, false],
+      ["never released", "10", [held, held, held, held, done], 4, true],
+      ["another error", "10", [{ ...held, code: "other" }, done], 1, true],
+      ["a file that was not playing", "33", [held, done], 1, true],
+    ]) {
+      play("10");
+      find("#toast").textContent = "";
+      let count = 0;
+      page.answers[route] = () => answers[count++];
+      await changeFile(number, command, form);
+      for (let step = 0; step < 5; step++) {
+        mock.timers.tick(500);
+        await settle();
+      }
+      assert.equal(count, tries, `${command}, ${name}`);
+      assert.equal(find("#toast").textContent === "still open", shown, `${command}, ${name}`);
+      find("#renamer").close();
+      if (!player().hidden) find("#library-stop").click();
+    }
+  }
+});
+
 test("a file renamed from its card during playback is played under its new name", async () => {
   play("10");
   page.answers["/api/rename"] = ({ path }) => {
@@ -467,6 +511,260 @@ test("the title and Close come after the video in the page, and before it in the
   find("#library-stop").click();
   assert.deepEqual(order(), ["pl-heading", "pl-media"]);
   assert.equal(find("#pl-loop").nextElementSibling.id, "pl-status");
+});
+
+// ---- The rule for what stays in place, first as a table, then on the page ----
+
+test("one rule decides what stays in place, and whether the page goes to the player", () => {
+  const nothing = {};
+  const used = { controlInUse: true };
+  const watching = { watching: true };
+  const both = { ...used, ...watching };
+  const atTop = { atTop: true };
+  const asked = { asked: true };
+  const newFile = { newFile: true };
+  const stays = false;
+  const goes = true;
+  for (const [cause, user, keep, reveal] of [
+    // Something changes: a refresh, a sort, a preview, a new window size, Close in the bar.
+    [nothing, both, ["control", "player", "view"], stays],
+    [nothing, { ...both, ...atTop }, ["control", "player"], stays],
+    [nothing, used, ["control", "view"], stays],
+    [nothing, { ...used, ...atTop }, ["control"], stays],
+    [nothing, watching, ["player", "view"], stays],
+    [nothing, { ...watching, ...atTop }, ["player"], stays],
+    [nothing, nothing, ["view"], stays],
+    [nothing, atTop, [], stays],
+    // The next file starts by itself.
+    [newFile, both, ["control", "player", "view"], stays],
+    [newFile, used, ["control", "view"], stays],
+    [newFile, watching, ["player", "view"], goes],
+    [newFile, { ...watching, ...atTop }, ["player"], goes],
+    [newFile, nothing, ["view"], stays],
+    [newFile, atTop, [], stays],
+    // The user presses a card, Next or Previous.
+    [{ ...asked, ...newFile }, both, ["asked", "control", "player", "view"], goes],
+    [{ ...asked, ...newFile }, watching, ["asked", "player", "view"], goes],
+    [{ ...asked, ...newFile }, nothing, ["asked", "view"], goes],
+    [{ ...asked, ...newFile }, atTop, ["asked"], goes],
+    // The user presses Close.
+    [asked, both, ["asked", "control", "player", "view"], stays],
+    [asked, nothing, ["asked", "view"], stays],
+  ]) {
+    assert.deepEqual(inline.decideView({ ...cause, ...user }), { keep, reveal }, JSON.stringify({ ...cause, ...user }));
+  }
+});
+
+test("only a move that the page and the browser did not make is a scroll by the user", () => {
+  assert.equal(inline.measureUserScroll(300, 300, 5000), 0);
+  assert.equal(inline.measureUserScroll(300, 301, 5000), 1);
+  assert.equal(inline.measureUserScroll(300, 0, 5000), -300);
+  assert.equal(inline.measureUserScroll(300, 180, 180), 0, "the browser moves a page that has become too short");
+  assert.equal(inline.measureUserScroll(300, 180, 180.4), 0);
+  assert.equal(inline.measureUserScroll(300, 120, 180), -180);
+});
+
+// In a window of 1080 pixels, the controls and a part of the first video are on screen together.
+const search = () => find("#library-search");
+const SITUATIONS = [
+  ["the user watches", () => {}, player],
+  ["a control is in use", () => tap(search()), search],
+  ["a control has the focus", () => search().focus(), search],
+  ["a control in use has moved the page", () => {
+    tap(search());
+    showBanner(40);
+    nextFrame();
+  }, search],
+  ["a control was used before a scroll", () => {
+    tap(search());
+    scrollPage(page.scrollY + 40);
+  }, player],
+  ["a control was used before a scroll, and the window comes back", () => {
+    tap(search());
+    scrollPage(page.scrollY + 40);
+    window.dispatch("blur");
+    search().dispatch("focusin");
+  }, player],
+  ["a control was used before a press on a card", () => {
+    tap(search());
+    card(clip("02")).querySelector(".library-menu").dispatch("pointerdown");
+  }, player],
+  ["a field is typed in after a scroll", () => {
+    tap(search());
+    scrollPage(page.scrollY + 40);
+    search().dispatch("input");
+  }, search],
+  ["a control is pressed with the keyboard after a scroll", () => {
+    search().focus();
+    scrollPage(page.scrollY + 40);
+    search().click();
+  }, search],
+  ["the user presses the background after a control", () => {
+    tap(search());
+    find("#tab-library").dispatch("pointerdown");
+  }, search],
+  ["the user has scrolled away", () => center(clip("09")), () => card(clip("09"))],
+];
+
+async function enter([, act]) {
+  page.height = 1080;
+  page.files = FILES.slice(0, 12);
+  await refreshLibrary();
+  play("01");
+  scrollPage(100);
+  act();
+}
+
+function leave() {
+  find("#library-stop").click();
+  showBanner(0);
+  showPreview(0);
+  resize(1280, 330);
+}
+
+test("every change of the page keeps the same thing in place", async () => {
+  const changes = {
+    "a new file": () => addFile(`new-${page.files.length}.mp4`),
+    "a preview that appears": () => showPreview(156),
+    "a banner that appears": () => showBanner(90),
+    "a preview reported by a scroll event": () => {
+      page.previewHeight = 156;
+      nextFrame();
+    },
+    "a new window size": () => resize(900, 300),
+  };
+  for (const situation of SITUATIONS) {
+    for (const [name, change] of Object.entries(changes)) {
+      await enter(situation);
+      const kept = situation[2];
+      const top = topOf(kept());
+      await change();
+      assert.equal(topOf(kept()), top, `${situation[0]}, ${name}`);
+      leave();
+    }
+  }
+});
+
+test("the next file goes in front of a user who watches, and leaves the page to a control in use", async () => {
+  for (const situation of SITUATIONS) {
+    for (const error of [null, { code: 4 }]) {
+      await enter(situation);
+      const kept = situation[2];
+      const top = topOf(kept());
+      finishFile(error);
+      assert.equal(pathAbovePlayer(), clip("02"));
+      assert.equal(topOf(kept()), kept === player ? 0 : top, situation[0]);
+      leave();
+    }
+  }
+});
+
+test("Next goes to the video, even after a control was in use", async () => {
+  await enter(SITUATIONS[1]);
+  find("#pl-next").click();
+  assert.equal(topOf(player()), 0);
+});
+
+test("closing keeps in place the control in use, or the card that the user goes back to", async () => {
+  await enter(SITUATIONS[1]);
+  const top = topOf(search());
+  find("#library-stop").click();
+  assert.equal(topOf(search()), top);
+  await enter(SITUATIONS[0]);
+  assertStays(clip("01"), () => press(document.activeElement, "Escape"));
+  page.files = FILES;
+  await refreshLibrary();
+  play("20");
+  scrollPage(page.scrollY + topOf(card(clip("20"))) - 10);   // the next card is closer to the middle of the window
+  assertStays(clip("20"), () => clickCard("20"));
+});
+
+test("a scroll and a change in the same frame add up", async () => {
+  for (const situation of SITUATIONS.slice(0, 2)) {
+    await enter(situation);
+    const top = topOf(player());
+    nextFrame();
+    page.scrollY += 30;
+    page.previewHeight = 156;
+    nextFrame();
+    assert.equal(topOf(player()), top - 30, situation[0]);
+    leave();
+  }
+  await enter(SITUATIONS[0]);
+  let top = topOf(player());
+  page.scrollY += 30;
+  page.previewHeight = 156;
+  tap(search());   // before the browser reports the scroll and the new size
+  assert.equal(topOf(player()), top - 30);
+  leave();
+  await enter(SITUATIONS[1]);
+  top = topOf(player());
+  nextFrame();
+  page.scrollY += 30;
+  resize(900, 300);   // the first card is between the control and the video
+  assert.equal(topOf(player()), top - 30, "the scroll has ended the use of the control");
+});
+
+test("a field typed in off screen is in use once the browser has scrolled to it", () => {
+  page.height = 1080;
+  play("01");
+  search().dispatch("input");
+  page.scrollY = 100;
+  nextFrame();
+  const top = topOf(search());
+  finishFile();
+  assert.equal(topOf(search()), top);
+});
+
+test("a focus moved by the page is not a use of the control", async () => {
+  await enter(SITUATIONS[0]);
+  card(clip("05")).querySelector(".library-menu").focus();
+  page.files = page.files.filter(({ path }) => path !== clip("05"));
+  await refreshLibrary();
+  assert.equal(document.activeElement, search());
+  const top = topOf(player());
+  await addFile("new.mp4");
+  assert.equal(topOf(player()), top);
+});
+
+test("Clear leaves its place to the search field", async () => {
+  await enter(SITUATIONS[0]);
+  choose("library-search", "nothing");
+  assert.equal(find("#library-clear").hidden, false);
+  find("#library-clear").focus();
+  scrollPage(page.scrollY + 20);
+  const top = topOf(search());
+  find("#library-clear").click();
+  assert.equal(topOf(search()), top);
+  showPreview(156);
+  assert.equal(topOf(search()), top);
+  assert.equal(card(clip("02")).hidden, false);
+});
+
+test("a control pressed during the smooth scroll to the video stops that scroll", t => {
+  window.matchMedia = () => ({ matches: false });
+  t.after(() => delete window.matchMedia);
+  const runFrames = count => { for (let frame = 0; frame < count; frame++) nextFrame(); };
+  page.height = 1080;
+  play("01");
+  runFrames(2);
+  assert.ok(topOf(player()) > 0, "the scroll is on its way");
+  tap(search());
+  const top = topOf(search());
+  runFrames(40);
+  assert.equal(topOf(search()), top);
+  play("01");   // closes the player
+  play("01");
+  runFrames(40);
+  assert.equal(topOf(player()), 0, "it ends on the video without a press");
+});
+
+test("the video is back in place when the browser has moved the page during full screen", () => {
+  play("10");
+  enterFullscreen();
+  page.scrollY -= 200;
+  leaveFullscreen();
+  assert.equal(topOf(player()), 0);
 });
 
 test("the player goes after its card, or after the same neighbour when that card is hidden", () => {
