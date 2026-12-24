@@ -5,6 +5,7 @@ import { $, onClick } from "../core/dom.js";
 import { AUDIO_EXT, VIDEO_EXT, baseName, esc, fileUrl } from "../core/format.js";
 import { toast } from "../core/toast.js";
 import { t } from "../i18n/i18n.js";
+import { renameQueuedFile, stopLibraryPlayer } from "./player.js";
 
 let renaming = null;
 let deleting = null;
@@ -47,11 +48,25 @@ export function openRename(opener, p = opener.dataset.rename) {
   $("#rn-input").select();
 }
 
+async function changeFile(route, body, busyCode) {
+  const released = stopLibraryPlayer(body.path);
+  for (const delay of [0, 100, 250, 500]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    try {
+      return await api(route, body);
+    } catch (error) {
+      // The server can still be unwinding its range response after media.load().
+      if (!released || error.data?.code !== busyCode || delay === 500) throw error;
+    }
+  }
+}
+
 async function submitRename(e) {
   e.preventDefault();
   try {
     const file = renaming;
-    const result = await api("/api/rename", { path: file.path, name: $("#rn-input").value });
+    const result = await changeFile("/api/rename", { path: file.path, name: $("#rn-input").value }, "rename_failed");
+    renameQueuedFile(file.path, result.path);
     file.path = result.path;
     await Promise.all(changeListeners.map(fn => fn()));
     if (renaming === file) $("#renamer").close();
@@ -71,7 +86,7 @@ async function submitDelete(e) {
   const { path } = deleting;
   deleting = null;   // one request, even on a double click
   try {
-    const result = await api("/api/delete", { path });
+    const result = await changeFile("/api/delete", { path }, "trash_failed");
     await Promise.all(changeListeners.map(fn => fn()));
     toast(t(result.warning ? "delete_warning" : "file_trashed"), Boolean(result.warning));
   } catch (err) { toast(err.message, true); }

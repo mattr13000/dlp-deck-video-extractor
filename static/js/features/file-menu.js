@@ -6,6 +6,7 @@ import { openEditor } from "./playlists.js";
 
 const MARGIN = 6;
 let opener;
+let openerTop;
 
 export function itemForKey(index, count, key) {
   if (key === "Home") return 0;
@@ -17,6 +18,7 @@ export function itemForKey(index, count, key) {
 // Beside the button, on the side of the window that has more room.
 function place(menu) {
   const box = opener.getBoundingClientRect();
+  openerTop = box.top;
   const below = box.top < innerHeight / 2;
   menu.style.top = below ? box.bottom + MARGIN + "px" : "auto";
   menu.style.bottom = below ? "auto" : innerHeight - box.top + MARGIN + "px";
@@ -61,5 +63,9 @@ export function initFileMenu() {
   });
   menu.addEventListener("click", run);
   menu.addEventListener("keydown", navigate);
-  for (const type of ["scroll", "resize"]) addEventListener(type, () => menu.hidePopover());
+  addEventListener("resize", () => menu.hidePopover());
+  addEventListener("scroll", () => {
+    // During playback the page also scrolls to keep the cards in place. The menu is then still beside its button.
+    if (opener && Math.abs(opener.getBoundingClientRect().top - openerTop) > 1) menu.hidePopover();
+  });
 }

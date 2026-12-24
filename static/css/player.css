@@ -3,7 +3,7 @@
 #player video, #player audio { width: 100%; }
 #player video { max-height: 46vh; background: var(--video-surface); border-radius: var(--radius); }
 #pl-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#pl-status, #player > .hint { margin-block: 8px; overflow-wrap: anywhere; }
+#pl-status, #pl-body > .hint { margin-block: 8px; overflow-wrap: anywhere; }
 #pl-status:empty { margin: 0; }
 #pl-queue .row, #pl-loop { flex-wrap: wrap; }
 #pl-loop button { white-space: normal; }
@@ -20,3 +20,43 @@
 #pl-list button { width: 100%; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 #pl-list button span { color: var(--warn); }
 #pl-list button span:not(:empty)::before { content: " · "; }
+
+/* In the Library, the player is a full-width row of the card grid. Dense flow lets the cards that
+   follow it in the page fill the row above it. */
+.page { container-type: inline-size; }   /* 100cqw is the window without its scrollbar */
+/* inline-player.js keeps the view in place. For the window, Chrome reads this property on body, not on html. */
+:is(html, body):has(.library-with-player) { overflow-anchor: none; }
+.library-with-player .library-grid { grid-auto-flow: row dense; }
+#library-player {
+  --title-line: 100px;   /* also holds a message, so the video, its title and the message fill the window */
+  position: relative; grid-column: 1 / -1; margin-inline: calc(50% - 50cqw); min-width: 0;
+  background: var(--panel); color-scheme: dark;
+}
+#library-player.pointing::before {   /* points to the card of the file */
+  content: ""; position: absolute; bottom: 100%; left: var(--card-center); width: 20px; height: 10px;
+  transform: translateX(-50%); background: var(--accent); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#library-player #pl-media { background: var(--video-surface); }
+#library-player video { display: block; width: 100%; height: calc(100dvh - var(--title-line)); object-fit: contain; }
+#library-player #pl-body > :not(#pl-media) { margin-inline: auto; width: min(940px, 94%); }
+#library-player #pl-heading { min-height: var(--title-line); padding-block: 10px; align-items: start; }
+#library-player #pl-title { display: block; font-size: 19px; line-height: 1.3; }
+#library-player :is(#pl-meta, #pl-status) { display: inline; }
+#library-player #pl-meta { margin-inline-end: 12px; }
+#library-player #pl-queue { margin-block: 8px; }
+#library-player.library-audio-player { --title-line: 64px; margin-inline: 0; padding: 8px; }
+.library-audio-player #pl-media { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 8px; }
+.library-audio-player audio { flex: 1; min-width: 0; }
+#pl-description { flex: 1; min-width: 0; }
+#pl-cover { width: 52px; height: 52px; border-radius: var(--radius); object-fit: cover; }
+#player #pl-meta { display: none; }
+
+/* The way back to a player that is off screen, above the toast. */
+#library-playing {
+  position: fixed; inset: auto 0 76px; z-index: 9; margin-inline: auto;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 14px; border: 1px solid var(--button-hover-border); border-radius: var(--radius);
+  background: var(--panel-2);
+}
+#library-playing-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+#library-playing-time { font: 12px var(--mono); color: var(--muted); }

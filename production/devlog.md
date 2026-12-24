@@ -2,6 +2,36 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-24 (Play Library files inside the page, after fourth review)
+- What: Count only a press on a real control above the cards as a use, so that a press on empty space, the title or a message changes nothing. Let only the keys that scroll the page stop the scroll to the video. Test five behaviors that no test covered: what stops that scroll, the return to the video after full screen, a delayed sort, a list that cannot be loaded, and the focus from a video to music.
+- Why: The review found that a press beside the search or the tabs let a finished download push the watched video away, and that the volume keys stopped the scroll to the video halfway.
+- Next: Listen to the player with a screen reader.
+
+## APP-24 (Play Library files inside the page, after third review)
+- What: Decide what stays in place with one ordered rule for every change of the page: what the user has just asked for, then a control in use above the cards, then the watched video, then what is on screen. A control is in use until the user scrolls, and automatic next leaves the page to it. Test the rule as a table, and test the retry of a rename or delete while the server still holds the file.
+- Why: The review found that a finished download pushed the watched video away after a use of the search field, and that automatic next took the page away from a field being typed in. Each earlier fix had added a case and left a hole between two cases.
+- Next: Listen to the player with a screen reader.
+
+## APP-24 (Play Library files inside the page, after second review)
+- What: Keep the link field in place when a link preview, an error or a banner appears during playback, bring the video back when Next or Previous is clicked under it, leave the hidden file list empty on Shuffle, and test the ways to stop a file.
+- Why: The review found that the page jumped away from the link field and could lose the player. The browser also moved the page on its own, because Chrome reads overflow-anchor on body and not on html.
+- Next: Listen to the player with a screen reader.
+
+## APP-24 (Play Library files inside the page, after review)
+- What: Keep the player under the card of the file being played, in full screen too, hold what the user looks at still during every change of the page, scroll smoothly to the video, and test these rules on a page in memory.
+- Why: The review found that the page jumped on Close, automatic next, sort and search, and that the player stayed under the wrong card. The user asked for a player that follows the file and for a smooth scroll.
+- Next: Listen to the player with a screen reader.
+
+## APP-24 (Play Library files inside the page)
+- What: Move the player with the playback queue, preserve the visible Library row during playback changes, and keep search and sort controls in view.
+- Why: Keep browsing and playback stable when the player changes height or location.
+- Next: Complete fullscreen, screen-reader and remaining isolated browser checks.
+
+## APP-24 (Play Library files inside the page)
+- What: Play Library files beneath their cards with shared playback controls and an off-screen return bar.
+- Why: Keep the Library browsable during playback and keep the video mounted during refreshes.
+- Next: Verify the player with a screen reader.
+
 ## APP-23 (Load every Library thumbnail that comes into view)
 - What: Request the thumbnail of cards that touched the screen edge first, try again after a temporary failure, and let more connections wait at the server.
 - Why: Some Library cards stayed without their thumbnail, although the server had it.

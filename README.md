@@ -68,9 +68,9 @@ This tool is meant for personal use. Downloading from some platforms, YouTube in
 
 ## Library
 
-The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file in the browser. Its **⋮** menu can rename, save or show the file, add it to a playlist, or delete it. **Delete** asks first, moves the file to the recycle bin and removes it from your playlists. What can be played depends on the browser's codecs.
+The **Library** tab shows every video and audio file of the output folder and its subfolders, newest first, whether or not it is still in the history. Search by title (case and accents are ignored), filter by type, and sort by date, title or duration; the sort and filter are remembered. Click a card to play the file below its row. The player moves with playback: the next file plays below its own card. If you scroll away, or are using the link field, the search or another control above the cards, the page stays where it is. A playback bar leads back to a player that is off screen. Select the playing card again, press Escape, or use Close to stop it. Leaving the Library also stops playback. Queue, History and Playlists open the player in a separate dialog. Each Library card's **⋮** menu can rename, save or show the file, add it to a playlist, or delete it. **Delete** asks first, moves the file to the recycle bin and removes it from your playlists. What can be played depends on the browser's codecs.
 
-Playback follows the Library cards visible when you open the player. Use Previous, Next or the file list to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.
+Playback follows the Library cards visible when you open the player. Use Previous or Next under the title to jump, turn off Automatic play to stop after each file, or turn on Shuffle to change the playback order. Both toggles are remembered. Press Space or K to play or pause, Shift+N for next, and Shift+P for previous.
 
 The Repeat button cycles through Off, All and One. Repeat All wraps Previous and Next and keeps the same shuffled order on each round. With Automatic play off, Repeat All waits for you at the end of each file. Repeat One restarts the file even with Automatic play off. When you open a single file from Queue or History, the choices are Off and One.
 
@@ -234,7 +234,7 @@ static/
   js/main.js               wires every feature, then starts
   js/core/                 dom, api, format, toast, shared state
   js/i18n/                 i18n.js (t(), language switch), en.js, fr.js
-  js/features/             one module per feature: analysis, filename, download, queue, history, library, player, play-queue, files (rename),
+  js/features/             one module per feature: analysis, filename, download, queue, history, library, player, inline-player, play-queue, files (rename),
                            status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
 site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
 tests/                     unit tests (python -m unittest discover -s tests -t .)
