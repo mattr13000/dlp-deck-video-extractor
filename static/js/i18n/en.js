@@ -43,6 +43,7 @@ export default {
   links_label: "Video links",
   tabs_label: "Downloads and settings",
   player_back: "Back to video",
+  player_back_audio: "Back to audio",
   player_pause: "Pause",
   player_label: "Media player",
   player_previous: "Previous",

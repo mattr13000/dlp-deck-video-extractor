@@ -6,7 +6,7 @@ import { AUDIO_EXT, VIDEO_EXT, baseName, esc, fileUrl } from "../core/format.js"
 import { toast } from "../core/toast.js";
 import { t } from "../i18n/i18n.js";
 
-import { stopLibraryPlayer } from "./player.js";
+import { renameQueuedLibraryFile, stopLibraryPlayer } from "./player.js";
 
 let renaming = null;
 let deleting = null;
@@ -67,6 +67,7 @@ async function submitRename(e) {
   try {
     const file = renaming;
     const result = await changeFile("/api/rename", { path: file.path, name: $("#rn-input").value }, "rename_failed");
+    renameQueuedLibraryFile(file.path, result.path);
     file.path = result.path;
     await Promise.all(changeListeners.map(fn => fn()));
     if (renaming === file) $("#renamer").close();

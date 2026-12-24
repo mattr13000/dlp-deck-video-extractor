@@ -43,6 +43,7 @@ export default {
   links_label: "Liens vidéo",
   tabs_label: "Téléchargements et réglages",
   player_back: "Retour à la vidéo",
+  player_back_audio: "Retour à l’audio",
   player_pause: "Pause",
   player_label: "Lecteur multimédia",
   player_previous: "Précédent",

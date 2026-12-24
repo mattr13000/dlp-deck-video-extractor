@@ -6,6 +6,11 @@ import { lang, onLangChange, t } from "../i18n/i18n.js";
 let placementPath;
 let media;
 let item;
+let revealTarget;
+let revealBlock;
+let watching = false;
+let viewportWidth;
+let viewportHeight;
 
 export function inlineOpen() {
   return !$("#library-player").hidden;
@@ -24,6 +29,7 @@ export function mountInline() {
   if (inlineOpen()) return;
   $("#library-cards").append(section);
   section.append($("#pl-body"));
+  $("#pl-media").after($("#pl-heading"));
   section.hidden = false;
   $("#tab-library").classList.add("library-with-player");
 }
@@ -31,12 +37,17 @@ export function mountInline() {
 export function preserveLibraryView(change, anchor) {
   if (!inlineOpen()) return change();
   const section = $("#library-player");
-  anchor ??= inView(section) ? section : $$(".library-card:not([hidden])").find(inView);
+  if (revealTarget !== undefined) {
+    change();
+    if (Math.abs(revealTarget - playerPageTop()) >= 1) revealPlayer(revealBlock);
+    return;
+  }
+  anchor ??= media && inView(media) ? section : $$(".library-card:not([hidden])").find(inView);
   const top = anchor?.getBoundingClientRect().top;
   change();
   if (anchor?.isConnected && !anchor.hidden) {
     const delta = anchor.getBoundingClientRect().top - top;
-    if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
+    if (Math.abs(delta) >= 0.5) window.scrollBy({ top: delta, behavior: "instant" });
   }
 }
 
@@ -45,18 +56,67 @@ function inView(element) {
   return rect.bottom > 0 && rect.top < window.innerHeight;
 }
 
+function playerPageTop() {
+  return $("#library-player").getBoundingClientRect().top + window.scrollY;
+}
+
+function revealPlayer(block = "start") {
+  revealBlock = block;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const section = $("#library-player");
+  const rect = section.getBoundingClientRect();
+  const top = block === "start" ? rect.top : Math.max(0, rect.bottom - window.innerHeight);
+  revealTarget = smooth && Math.abs(top) >= 1 ? playerPageTop() : undefined;
+  section.scrollIntoView({ block, behavior: smooth ? "smooth" : "instant" });
+}
+
 function backToPlayer() {
-  $("#library-player").scrollIntoView({ block: "start", behavior: "instant" });
+  revealPlayer();
   media?.focus({ preventScroll: true });
 }
 
-export function placeInline(card, play) {
+function placeUnder(card) {
   placementPath = $(".library-play", card).dataset.play;
+  const section = $("#library-player");
+  if (card.nextElementSibling === section) return;
+  const focused = document.activeElement;
+  card.after(section);
+  if (section.contains(focused)) focused.focus({ preventScroll: true });
+}
+
+export function removeInlineMedia(reset) {
+  revealTarget = undefined;
+  preserveLibraryView(reset);
+}
+
+export function preserveLibraryControls(change, control) {
+  preserveLibraryView(change, control);
+}
+
+export function transitionInline(path, play) {
+  const fullscreen = Boolean(document.fullscreenElement);
+  const wasWatching = media && inView(media);
+  const card = cardButton(path)?.closest(".library-card");
   preserveLibraryView(() => {
-    card.after($("#library-player"));
+    if (card && !fullscreen) placeUnder(card);
+    play();
+  });
+  if (card && !fullscreen && wasWatching) {
+    revealPlayer(media.id === "pl-audio" ? "nearest" : "start");
+  }
+}
+
+export function placeInline(card, play) {
+  revealTarget = undefined;
+  preserveLibraryView(() => {
+    placeUnder(card);
     play();
   }, card);
-  if (VIDEO_EXT.test(placementPath)) backToPlayer();
+  if (VIDEO_EXT.test(placementPath)) {
+    backToPlayer();
+  } else if (!inView(media)) {
+    revealPlayer("nearest");
+  }
 }
 
 function renderMetadata() {
@@ -100,6 +160,7 @@ export function updateInlineMedia(entry, selection) {
   const audio = media.id === "pl-audio";
   if (audio) loadCover(item.path, entry.events.signal);
   $("#library-player").classList.toggle("library-audio-player", audio);
+  $("#library-back").textContent = t(audio ? "player_back_audio" : "player_back");
   for (const event of ["play", "pause", "ended", "timeupdate", "loadedmetadata"]) {
     media.addEventListener(event, updateBar, { signal: entry.events.signal });
   }
@@ -116,7 +177,7 @@ export function markPlayingCard() {
 
 function updateBar() {
   const bar = $("#library-playing");
-  const hide = !media || Boolean(document.fullscreenElement) || inView($("#library-player"));
+  const hide = !media || Boolean(document.fullscreenElement) || inView(media);
   if (hide && bar.contains(document.activeElement)) media?.focus({ preventScroll: true });
   bar.hidden = hide;
   if (hide) return;
@@ -124,16 +185,18 @@ function updateBar() {
   $("#library-pause").textContent = t(media.paused ? "play" : "player_pause");
 }
 
-export function closeInline(path, restore) {
+export function closeInline(path, restore, reset) {
   const section = $("#library-player");
   const target = cardButton(path);
   const active = document.activeElement;
   const focusWasInPlayer = section.contains(active) || $("#library-playing").contains(active);
-  preserveLibraryView(() => {
+  removeInlineMedia(() => {
+    reset();
     section.hidden = true;
     $("#player").append($("#pl-body"));
+    $("#pl-media").before($("#pl-heading"));
     $("#tab-library").classList.remove("library-with-player");
-  }, restore ? target?.closest(".library-card") : undefined);
+  });
   $("#pl-cover").hidden = true;
   $("#pl-cover").removeAttribute("src");
   placementPath = media = item = undefined;
@@ -144,7 +207,8 @@ export function closeInline(path, restore) {
     focus.scrollIntoView({ block: "nearest", behavior: "instant" });
     focus.focus({ preventScroll: true });
   } else if (focusWasInPlayer) {
-    (target && inView(target) ? target : $("#library-search")).focus({ preventScroll: true });
+    const focus = target || $$(".library-play").find(button => !button.closest("[hidden]") && inView(button));
+    (focus || $("#tab-library")).focus({ preventScroll: true });
   }
 }
 
@@ -153,12 +217,37 @@ export function initInline(toggle, close) {
   $("#library-back").onclick = backToPlayer;
   $("#library-stop").onclick = close;
   $("#pl-cover").onerror = () => { $("#pl-cover").hidden = true; };
-  window.addEventListener("scroll", updateBar, { passive: true });
-  window.addEventListener("resize", updateBar);
-  document.addEventListener("fullscreenchange", updateBar);
+  window.addEventListener("scroll", () => {
+    if (viewportWidth === window.innerWidth && viewportHeight === window.innerHeight) {
+      watching = Boolean(media && inView(media));
+    }
+    updateBar();
+  }, { passive: true });
+  document.addEventListener("scrollend", () => { revealTarget = undefined; });
+  viewportWidth = window.innerWidth;
+  viewportHeight = window.innerHeight;
+  window.addEventListener("resize", () => {
+    viewportWidth = window.innerWidth;
+    viewportHeight = window.innerHeight;
+    if ((watching || revealTarget !== undefined) && media && !document.fullscreenElement) {
+      $("#library-player").scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    updateBar();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (media && !document.fullscreenElement) {
+      const card = cardButton(item.path)?.closest(".library-card");
+      if (card && item.path !== placementPath) {
+        preserveLibraryView(() => placeUnder(card));
+        revealPlayer();
+      }
+    }
+    updateBar();
+  });
   new ResizeObserver(updateBar).observe($("#library-cards"));
   onLangChange(() => {
     renderMetadata();
+    $("#library-back").textContent = t(media?.id === "pl-audio" ? "player_back_audio" : "player_back");
     updateBar();
   });
 }

@@ -3,6 +3,11 @@
 Newest first. Include the ticket ID and title, What, Why and Next.
 
 ## APP-24 (Play Library files inside the page)
+- What: Move the player with the playback queue, preserve the visible Library row during playback changes, and keep search and sort controls in view.
+- Why: Keep browsing and playback stable when the player changes height or location.
+- Next: Complete fullscreen, screen-reader and remaining isolated browser checks.
+
+## APP-24 (Play Library files inside the page)
 - What: Play Library files beneath their cards with shared playback controls and an off-screen return bar.
 - Why: Keep the Library browsable during playback and keep the video mounted during refreshes.
 - Next: Verify the player with a screen reader.

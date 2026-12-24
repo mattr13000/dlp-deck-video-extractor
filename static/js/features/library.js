@@ -4,7 +4,10 @@ import { $ } from "../core/dom.js";
 import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { onFilesChanged } from "./files.js";
-import { inlineOpen, libraryAnchorPath, markPlayingCard, preserveLibraryView } from "./inline-player.js";
+import {
+  inlineOpen, libraryAnchorPath, markPlayingCard, preserveLibraryControls,
+  preserveLibraryView,
+} from "./inline-player.js";
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -291,19 +294,19 @@ export function initLibrary() {
       announceTimer = null;
       announce();
     }, 300);
-    preserveLibraryView(applyOrder);
+    preserveLibraryControls(applyOrder, search);
   });
   for (const id of ["library-sort", "library-filter"]) {
     $("#" + id).addEventListener("change", () => {
       savePrefs();
-      preserveLibraryView(applyOrder);
+      preserveLibraryControls(applyOrder, $("#" + id));
     });
   }
   $("#library-clear").addEventListener("click", () => {
     search.value = "";
     $("#library-filter").value = "all";
     savePrefs();
-    preserveLibraryView(applyOrder);
+    preserveLibraryControls(applyOrder, search);
   });
   $("#library-cards").addEventListener("pointerleave", applyDeferredOrder);
   $("#library-cards").addEventListener("focusout", () => queueMicrotask(applyDeferredOrder));
