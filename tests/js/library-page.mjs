@@ -432,7 +432,7 @@ export function openMenu(path) {
 }
 
 export function enterFullscreen() {
-  document.fullscreenElement = find("#pl-video");
+  document.fullscreenElement = find("#pl-media");
   document.dispatch("fullscreenchange");
 }
 

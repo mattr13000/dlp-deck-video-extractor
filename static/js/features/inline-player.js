@@ -10,7 +10,7 @@ const REVEAL_DURATION_MS = 400;
 const PAGE_KEYS = ["PageUp", "PageDown"];
 const LINE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"];
 // These elements use the line keys themselves, for the volume, the position in the file, the caret or the choice.
-const LINE_KEY_USERS = "audio, video, textarea, input[type=text], select";
+const LINE_KEY_USERS = "audio, textarea, input[type=text], input[type=range], select";
 // All that the user can operate above the cards. The rest is background, even a title or a message.
 const CONTROLS = "a, button, input, label, select, textarea";
 

@@ -208,8 +208,34 @@
     <button class="btn small" id="pl-close" data-i18n="close"></button></div>
   <div id="pl-media">
   <img id="pl-cover" alt="" hidden>
-  <video id="pl-video" controls playsinline hidden></video>
+  <video id="pl-video" playsinline tabindex="0" data-i18n-label="player_label" hidden></video>
+  <div id="pl-controls" hidden>
+    <div id="pl-preview" aria-hidden="true" hidden>
+      <canvas id="pl-picture" width="160" hidden></canvas>
+      <span id="pl-preview-time"></span>
+    </div>
+    <input id="pl-position" type="range" min="0" max="0" value="0" step="any" data-i18n-label="player_position" aria-describedby="pl-time">
+    <div class="row" id="pl-video-actions">
+      <button class="btn small" id="pl-toggle" type="button" data-i18n="play"></button>
+      <div id="pl-navigation">
+      <button class="btn small" id="pl-prev" data-i18n="player_previous" data-i18n-title="player_previous_key"></button>
+      <button class="btn small" id="pl-next" data-i18n="player_next" data-i18n-title="player_next_key"></button>
+      </div>
+      <span id="pl-time"></span>
+      <button class="btn small" id="pl-mute" type="button" data-i18n="player_mute"></button>
+      <input id="pl-volume" type="range" min="0" max="1" value="1" step="0.05" data-i18n-label="player_volume">
+      <select id="pl-speed" data-i18n-label="player_speed">
+        <option value="0.25">0.25&times;</option><option value="0.5">0.5&times;</option>
+        <option value="0.75">0.75&times;</option><option value="1" selected>1&times;</option>
+        <option value="1.25">1.25&times;</option><option value="1.5">1.5&times;</option>
+        <option value="1.75">1.75&times;</option><option value="2">2&times;</option>
+      </select>
+      <button class="btn small" id="pl-pip" type="button" data-i18n="player_pip"></button>
+      <button class="btn small" id="pl-fullscreen" type="button" data-i18n="player_fullscreen"></button>
+    </div>
+  </div>
   <audio id="pl-audio" controls hidden></audio>
+  <div id="pl-audio-navigation" hidden></div>
   </div>
   <div class="row" id="pl-loop">
     <button class="btn small" id="pl-repeat"></button>
@@ -220,8 +246,6 @@
   <p id="pl-status" role="status" aria-atomic="true"></p>
   <section id="pl-queue" hidden>
     <div class="row">
-      <button class="btn small" id="pl-prev" data-i18n="player_previous" data-i18n-title="player_previous_key"></button>
-      <button class="btn small" id="pl-next" data-i18n="player_next" data-i18n-title="player_next_key"></button>
       <button class="btn small" id="pl-auto" aria-pressed="true" data-i18n="player_auto"></button>
       <button class="btn small" id="pl-shuffle" aria-pressed="false" data-i18n="player_shuffle"></button>
     </div>

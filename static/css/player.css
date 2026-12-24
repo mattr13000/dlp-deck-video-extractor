@@ -1,4 +1,4 @@
-/* Player layout and independently scrollable queue. */
+/* Shared playback controls, player layout and independently scrollable queue. */
 #player { max-width: min(94vw, 100%); max-height: 94vh; overflow: auto; color-scheme: dark; }
 #player video, #player audio { width: 100%; }
 #player video { max-height: 46vh; background: var(--video-surface); border-radius: var(--radius); }
@@ -8,7 +8,7 @@
 #pl-queue .row, #pl-loop { flex-wrap: wrap; }
 #pl-loop button { white-space: normal; }
 #pl-loop [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-#pl-queue [aria-disabled="true"] { color: var(--muted); cursor: default; }
+#pl-navigation [aria-disabled="true"] { color: var(--muted); cursor: default; }
 #pl-queue [aria-pressed="true"], #pl-list [aria-current="true"] {
   border-color: var(--accent); color: var(--accent);
 }
@@ -60,3 +60,27 @@
 }
 #library-playing-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 #library-playing-time { font: 12px var(--mono); color: var(--muted); }
+
+/* The shared video surface keeps playback controls available in full screen. */
+#pl-media { position: relative; }
+#pl-controls {
+  position: absolute; inset: auto 0 0; padding: 8px 12px;
+  background: color-mix(in srgb, var(--video-surface) 85%, transparent);
+}
+#pl-position { display: block; width: 100%; margin: 0 0 4px; accent-color: var(--accent); }
+#pl-video-actions, #pl-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#pl-time { margin-inline-end: auto; font: 12px var(--mono); white-space: nowrap; }
+#pl-volume { width: 72px; accent-color: var(--accent); }
+#pl-preview {
+  position: absolute; bottom: 100%; left: clamp(88px, var(--preview-x), calc(100% - 88px));
+  transform: translateX(-50%); pointer-events: none; text-align: center;
+  background: var(--video-surface); border-radius: var(--radius); padding: 4px;
+  font: 12px var(--mono);
+}
+#pl-picture { display: block; }
+#pl-media:fullscreen { background: var(--video-surface); }
+#pl-media:fullscreen #pl-video { display: block; width: 100%; height: 100%; max-height: none; object-fit: contain; }
+#pl-media:fullscreen.controls-idle { cursor: none; }
+#pl-media:fullscreen.controls-idle #pl-controls { visibility: hidden; }
+#pl-video { vertical-align: middle; }
+#pl-video-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }

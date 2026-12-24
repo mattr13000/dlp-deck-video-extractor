@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-25 (Show a picture of the moment on the seek bar)
+- What: Add a shared video control bar with on-demand seek pictures, previous and next buttons, keyboard seeking and full-screen queue playback.
+- Why: Let people find a moment in a video while it plays and navigate the queue from the video itself.
+- Next: Finish the browser acceptance checks and confirm which browser-specific controls belong in the shared bar.
+
 ## APP-24 (Play Library files inside the page, after fourth review)
 - What: Count only a press on a real control above the cards as a use, so that a press on empty space, the title or a message changes nothing. Let only the keys that scroll the page stop the scroll to the video. Test five behaviors that no test covered: what stops that scroll, the return to the video after full screen, a delayed sort, a list that cannot be loaded, and the focus from a video to music.
 - Why: The review found that a press beside the search or the tabs let a finished download push the watched video away, and that the volume keys stopped the scroll to the video halfway.

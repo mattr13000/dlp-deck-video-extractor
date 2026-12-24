@@ -172,7 +172,7 @@ test("full screen lasts from one video to the next, and the player is under its 
   enterFullscreen();
   finishFile();
   find("#pl-next").click();
-  assert.equal(document.fullscreenElement?.id, "pl-video");
+  assert.equal(document.fullscreenElement?.id, "pl-media");
   assert.ok(!page.detached.some(element => element.contains(find("#pl-video"))), "moving the video would end full screen");
   leaveFullscreen();
   assert.equal(pathAbovePlayer(), clip("12"));
@@ -906,10 +906,10 @@ test("only what scrolls the page stops the smooth scroll to the video", async t 
     ["a finger", () => find("#pl-video").dispatch("touchmove")],
     ["the scrollbar", () => document.documentElement.dispatch("pointerdown")],
     ...["#pl-video", "#pl-audio", "#library-search"].flatMap(selector => keys(selector, pageKeys)),
-    ...["body", "#pl-next", "#playlist"].flatMap(selector => keys(selector, [...lineKeys, ...pageKeys])),
+    ...["body", "#pl-video", "#pl-next", "#playlist"].flatMap(selector => keys(selector, [...lineKeys, ...pageKeys])),
   ];
   const continues = [
-    ...["#pl-video", "#pl-audio", "#urls", "#library-search", "#library-sort"].flatMap(selector => keys(selector, lineKeys)),
+    ...["#pl-audio", "#pl-position", "#pl-volume", "#urls", "#library-search", "#library-sort"].flatMap(selector => keys(selector, lineKeys)),
     ...keys("#pl-video", ["ArrowLeft", "ArrowRight"]),
     ...keys("#pl-video", pageKeys, true),
     ...keys("#file-menu [data-command=rename]", lineKeys),   // they move in the menu
