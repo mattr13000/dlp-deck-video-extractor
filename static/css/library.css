@@ -7,7 +7,7 @@
 .library-card { min-width: 0; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 8px 4px; }
 .library-play { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: subgrid / subgrid; width: 100%; color: inherit; font: inherit; text-align: start;
   border: 0; border-radius: var(--radius); background: transparent; padding: 0; cursor: pointer; }
-.library-cover { grid-column: 1 / 3; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden;
+.library-cover { position: relative; grid-column: 1 / 3; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden;
   border-radius: var(--radius); background: var(--panel-2); color: var(--muted); }
 .library-cover::before { content: "▶"; grid-area: 1 / 1; }
 .library-cover img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; visibility: hidden; min-height: 0; }
@@ -19,3 +19,7 @@
 /* The label takes the place of the type and the date, so that the row keeps its height. */
 .library-card:has([aria-current]) :is(.library-kind, time), .library-card:not(:has([aria-current])) .library-now { display: none; }
 .library-menu { grid-area: 2 / 2; align-self: start; font-size: 18px; line-height: 1; }
+.library-badges { position: absolute; inset: auto 6px 6px 6px; display: flex; justify-content: end; gap: 4px; }
+.library-badges span { padding: 2px 6px; border-radius: calc(var(--radius) / 2);
+  background: color-mix(in srgb, var(--video-surface) 85%, transparent); color: var(--text);
+  font: 600 12px/1.4 var(--mono); }

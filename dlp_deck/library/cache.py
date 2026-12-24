@@ -23,7 +23,7 @@ FORMATS = "mov,matroska,mp3,ogg,flac,wav,aac"
 _slots = threading.BoundedSemaphore(LIBRARY_TOOL_WORKERS)
 _lock = threading.Lock()
 _active = set()
-_durations = OrderedDict()
+_metadata = OrderedDict()
 _next_sweep = 0
 
 
@@ -32,9 +32,9 @@ def version(path, info):
     return hashlib.sha256(repr(identity).encode()).hexdigest()
 
 
-def duration(key):
+def metadata(key):
     with _lock:
-        return _durations.get(key)
+        return _metadata.get(key, (None, (None, None)))
 
 
 def _run(tool, args):
@@ -57,7 +57,7 @@ def _generate(path):
     # Restrict demuxers as well as protocols so disguised playlists cannot open other files.
     source = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS]
     filename = str(path)
-    seconds, cover = _probe(source, filename)
+    seconds, cover, dimensions = _probe(source, filename)
     # The first frame is often black: take one a little later.
     start = min(seconds * LIBRARY_FRAME_POSITION, LIBRARY_FRAME_MAX_SECONDS) if seconds else 0
     attempts = [["-ss", f"{start:.3f}", *source, "-i", filename, "-map", "0:v:0"]]
@@ -68,23 +68,28 @@ def _generate(path):
                                 "-vf", f"scale={LIBRARY_THUMBNAIL_WIDTH}:-2",
                                 "-c:v", "mjpeg", "-f", "image2pipe", "pipe:1"])
         if image:
-            return seconds, image
-    return seconds, None
+            return seconds, image, dimensions
+    return seconds, None, dimensions
 
 
 def _probe(source, filename):
-    """Return the duration and the index of the embedded cover, each None when unknown."""
+    """Return the duration, embedded cover index and real video dimensions."""
     found = _run("ffprobe", ["-v", "error", *source, "-show_entries",
-                             "format=duration:stream=index,codec_type:stream_disposition=attached_pic",
+                             "format=duration:stream=index,codec_type,width,height:stream_disposition=attached_pic",
                              "-of", "json", "-i", filename])
     try:
         data = json.loads(found or b"{}")
-        seconds = float(data.get("format", {}).get("duration", "nan"))
     except ValueError:
-        return None, None
-    cover = next((stream["index"] for stream in data.get("streams", [])
-                  if stream.get("codec_type") == "video" and stream.get("disposition", {}).get("attached_pic")), None)
-    return seconds if math.isfinite(seconds) and seconds >= 0 else None, cover
+        data = {}
+    try:
+        seconds = float(data.get("format", {}).get("duration", "nan"))
+    except (TypeError, ValueError):
+        seconds = math.nan
+    videos = [stream for stream in data.get("streams", []) if stream.get("codec_type") == "video"]
+    cover = next((stream["index"] for stream in videos if stream.get("disposition", {}).get("attached_pic")), None)
+    video = next((stream for stream in videos if not stream.get("disposition", {}).get("attached_pic")), {})
+    dimensions = (video.get("width"), video.get("height"))
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None, cover, dimensions
 
 
 def _write(target, data):
@@ -117,16 +122,19 @@ def _preview(path, key):
     target = CACHE_DIR / (key + ".json")
     try:
         data = json.loads(target.read_text())
+        width, height = data["dimensions"]
         os.utime(target)
-        return data["duration"], base64.b64decode(data["image"]) if data["image"] else None
+        image = base64.b64decode(data["image"]) if data["image"] else None
+        return data["duration"], image, (width, height)
     except (OSError, ValueError, KeyError):
-        seconds, image = _generate(path)
+        seconds, image, dimensions = _generate(path)
         try:
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            _write(target, {"duration": seconds, "image": base64.b64encode(image).decode() if image else None})
+            _write(target, {"duration": seconds, "dimensions": dimensions,
+                            "image": base64.b64encode(image).decode() if image else None})
         except OSError:
             pass
-        return seconds, image
+        return seconds, image, dimensions
 
 
 def thumbnail(path):
@@ -139,13 +147,13 @@ def thumbnail(path):
             raise AppError("library_preview_busy", 503)
         _active.add(key)
     try:
-        seconds, image = _preview(path, key)
+        seconds, image, dimensions = _preview(path, key)
         _sweep()
         with _lock:
-            _durations[key] = seconds
-            _durations.move_to_end(key)
-            if len(_durations) > LIBRARY_DURATION_LIMIT:
-                _durations.popitem(last=False)
+            _metadata[key] = (seconds, dimensions)
+            _metadata.move_to_end(key)
+            if len(_metadata) > LIBRARY_DURATION_LIMIT:
+                _metadata.popitem(last=False)
         return image
     finally:
         with _lock:

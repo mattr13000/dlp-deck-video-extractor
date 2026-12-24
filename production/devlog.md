@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-26 (Show duration and quality on Library thumbnails)
+- What: Show duration on each thumbnail when known, and show a standard quality label for video. Fill in video dimensions as older previews are refreshed.
+- Why: Let people compare video quality and length at a glance while browsing the Library.
+- Next: Review the labels at acceptance.
+
 ## APP-24 (Play Library files inside the page, after fourth review)
 - What: Count only a press on a real control above the cards as a use, so that a press on empty space, the title or a message changes nothing. Let only the keys that scroll the page stop the scroll to the video. Test five behaviors that no test covered: what stops that scroll, the return to the video after full screen, a delayed sort, a list that cannot be loaded, and the focus from a video to music.
 - Why: The review found that a press beside the search or the tabs let a finished download push the watched video away, and that the volume keys stopped the scroll to the video halfway.

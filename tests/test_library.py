@@ -1,4 +1,5 @@
 """Library scans and thumbnail caching use isolated media fixtures."""
+import json
 import os
 import shutil
 import stat
@@ -12,6 +13,23 @@ from unittest.mock import patch
 
 
 class LibraryTests(TestCase):
+    def test_old_preview_is_regenerated_with_dimensions(self):
+        from dlp_deck.library import cache, scan
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "clip.mp4"
+            path.touch()
+            key = cache.version(path, path.stat())
+            cached = root / (key + ".json")
+            cached.write_text(json.dumps({"duration": 12, "image": None}))
+            with patch.object(cache, "CACHE_DIR", root), patch.object(
+                    cache, "_generate", return_value=(12, b"frame", (1920, 804))) as generate:
+                self.assertEqual(cache.thumbnail(path), b"frame")
+                self.assertEqual(cache.thumbnail(path), b"frame")
+                generate.assert_called_once_with(path)
+            item, = scan(root)
+            self.assertEqual((item["duration"], item["width"], item["height"]), (12, 1920, 804))
+
     def test_scan_filters_and_lists_nested_media(self):
         from dlp_deck.library import scan
         with TemporaryDirectory() as folder:
@@ -40,7 +58,7 @@ class LibraryTests(TestCase):
             path = root / "broken.mp4"
             path.touch()
             with patch.object(cache, "CACHE_DIR", root / "cache"), patch.object(
-                    cache, "_generate", return_value=(None, None)) as generate:
+                    cache, "_generate", return_value=(None, None, (None, None))) as generate:
                 self.assertIsNone(cache.thumbnail(path))
                 self.assertIsNone(cache.thumbnail(path))
                 self.assertEqual(generate.call_count, 1)
@@ -114,7 +132,7 @@ class LibraryTests(TestCase):
         timeout = subprocess.TimeoutExpired("ffmpeg", 1)
         with patch.object(cache.shutil, "which", return_value="ffmpeg"), \
              patch.object(cache.subprocess, "run", side_effect=timeout):
-            self.assertEqual(cache._generate(Path("clip.mp4")), (None, None))
+            self.assertEqual(cache._generate(Path("clip.mp4")), (None, None, (None, None)))
 
     @skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
     def test_preview_prefers_the_cover_then_a_later_frame(self):
@@ -134,10 +152,13 @@ class LibraryTests(TestCase):
             # a black intro, then blue
             ffmpeg("-f", "lavfi", "-i", "color=black:s=64x36:d=0.2:r=10", "-f", "lavfi", "-i",
                    "color=blue:s=64x36:d=3.8:r=10", "-filter_complex", "[0][1]concat=n=2", plain)
-            ffmpeg("-f", "lavfi", "-i", "color=red:s=64x36", "-frames:v", "1", cover)
+            ffmpeg("-f", "lavfi", "-i", "color=red:s=32x18", "-frames:v", "1", cover)
             ffmpeg("-i", plain, "-i", cover, "-map", "0", "-map", "1", "-c:v:0", "copy", "-c:v:1", "png",
                    "-disposition:v:1", "attached_pic", covered)
-            seconds, frame = cache._generate(Path(plain))
+            seconds, frame, dimensions = cache._generate(Path(plain))
             self.assertAlmostEqual(seconds, 4, delta=0.2)
+            self.assertEqual(dimensions, (64, 36))
             self.assertEqual(color(frame), (2, True))
-            self.assertEqual(color(cache._generate(Path(covered))[1]), (0, True))
+            _, frame, dimensions = cache._generate(Path(covered))
+            self.assertEqual(color(frame), (0, True))
+            self.assertEqual(dimensions, (64, 36))

@@ -42,9 +42,10 @@ def _scan(root):
                             folders.append(path)
                         elif stat.S_ISREG(info.st_mode) and (kind := media_kind(path)):
                             version = cache.version(path, info)
+                            duration, (width, height) = cache.metadata(version)
                             yield {"path": str(path), "name": path.name, "kind": kind,
                                    "size": info.st_size, "modified": info.st_mtime,
-                                   "version": version, "duration": cache.duration(version)}
+                                   "version": version, "duration": duration, "width": width, "height": height}
                     except OSError:
                         continue
         except OSError:

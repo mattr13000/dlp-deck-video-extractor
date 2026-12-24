@@ -5,6 +5,7 @@ import { esc, fmtTime } from "../core/format.js";
 import { lang, onLangChange, t } from "../i18n/i18n.js";
 import { onFilesChanged } from "./files.js";
 import { countCardsBeforePlayer, holdView, inlineOpen, markPlayingCard, playingPath } from "./inline-player.js";
+import { qualityLabel } from "./library-badges.js";
 import { orderLibrary } from "./library-filter.js";
 import { savePrefs } from "./prefs.js";
 
@@ -111,12 +112,17 @@ function createCard(item) {
   const card = document.createElement("article");
   card.className = "job library-card";
   card.innerHTML = `<button class="library-play" data-play="${esc(item.path)}">
-    <span class="library-cover" aria-hidden="true"><img alt="" data-path="${esc(item.path)}"></span>
+    <span class="library-cover" aria-hidden="true">
+      <img alt="" data-path="${esc(item.path)}">
+      <span class="library-badges"><span class="library-quality" hidden></span>
+      <span class="library-duration" hidden></span></span>
+    </span>
     <span class="library-title">${esc(item.name)}</span>
+    <span class="library-badge-text visually-hidden"></span>
     </button>
     <div class="sub"><span class="library-kind" data-i18n="library_${item.kind}"></span>
     <span class="library-now" data-i18n="library_now_playing"></span>
-    <span class="library-duration"></span><time></time></div>
+    <time></time></div>
     <button type="button" class="btn small ghost library-menu" data-file-menu="${esc(item.path)}"
       popovertarget="file-menu" aria-haspopup="menu"><span aria-hidden="true">⋮</span></button>`;
   const image = card.querySelector("img");
@@ -130,13 +136,20 @@ function updateCard(entry, item) {
   const time = card.querySelector("time");
   time.dateTime = date.toISOString();
   time.textContent = date.toLocaleDateString(lang);
-  updateDuration(entry);
+  updateBadges(entry);
   card.querySelector(".library-menu").setAttribute("aria-label", t("file_options", item.name));
   for (const label of card.querySelectorAll("[data-i18n]")) label.textContent = t(label.dataset.i18n);
 }
 
-function updateDuration({ card, item }) {
-  card.querySelector(".library-duration").textContent = fmtTime(item.duration);
+function updateBadges({ card, item }) {
+  const duration = Number.isFinite(item.duration) ? fmtTime(item.duration) : "";
+  const quality = item.kind === "video" ? qualityLabel(item.width, item.height) : "";
+  for (const [name, label] of [["duration", duration], ["quality", quality]]) {
+    const badge = card.querySelector(".library-" + name);
+    badge.textContent = label;
+    badge.hidden = !label;
+  }
+  card.querySelector(".library-badge-text").textContent = [duration, quality].filter(Boolean).join(", ");
 }
 
 function drop(entry) {
@@ -171,10 +184,11 @@ function reconcile(items) {
         replacement.card.querySelector(`[data-${attribute}]`)?.focus({ preventScroll: true });
       }
       structural = true;
-    } else if (entry.item.duration !== item.duration) {
+    } else if (entry.item.duration !== item.duration
+        || entry.item.width !== item.width || entry.item.height !== item.height) {
+      changed ||= entry.item.duration !== item.duration;
       entry.item = item;
-      updateDuration(entry);
-      changed = true;
+      updateBadges(entry);
     }
   }
   return { structural, changed };
