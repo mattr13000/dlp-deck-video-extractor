@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-24 (Play Library files inside the page, after fourth review)
+- What: Count only a press on a real control above the cards as a use, so that a press on empty space, the title or a message changes nothing. Let only the keys that scroll the page stop the scroll to the video. Test five behaviors that no test covered: what stops that scroll, the return to the video after full screen, a delayed sort, a list that cannot be loaded, and the focus from a video to music.
+- Why: The review found that a press beside the search or the tabs let a finished download push the watched video away, and that the volume keys stopped the scroll to the video halfway.
+- Next: Listen to the player with a screen reader.
+
 ## APP-24 (Play Library files inside the page, after third review)
 - What: Decide what stays in place with one ordered rule for every change of the page: what the user has just asked for, then a control in use above the cards, then the watched video, then what is on screen. A control is in use until the user scrolls, and automatic next leaves the page to it. Test the rule as a table, and test the retry of a rename or delete while the server still holds the file.
 - Why: The review found that a finished download pushed the watched video away after a use of the search field, and that automatic next took the page away from a field being typed in. Each earlier fix had added a case and left a hole between two cases.

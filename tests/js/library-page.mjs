@@ -4,13 +4,19 @@ import { readFileSync } from "node:fs";
 
 const VOID_TAGS = new Set(["br", "img", "input", "link", "meta", "path", "rect"]);
 const GRID_TOP = 470;
+const HEADER = { top: 28, height: 34 };
+const LINK_PANEL = { top: 82, height: 260 };
 const LINK_FIELD = { top: 101, height: 66 };
+const LINK_OPTIONS = { top: 210, height: 60 };
+const TABS = { top: 350, height: 34 };
 const CONTROLS = { top: 400, height: 60 };
+const STATUS_HEIGHT = 60;
 const PLAYER_CONTROLS_HEIGHT = 250;
 const MEDIA_HEIGHT = { "pl-video": 620, "pl-audio": 68 };
 const PAGE_END = 60;
 
-// The preview is between the link field and the search controls. The answers are the replies of the server, by address.
+// The preview, or the error box, is between the link field and the options of the link. The answers are the replies
+// of the server, by address.
 export const page = {
   width: 1280, height: 720, scrollY: 0, bannerHeight: 0, previewHeight: 0, cardHeight: 330,
   files: [], answers: {}, detached: [],
@@ -268,16 +274,36 @@ function rowHeight(row) {
 
 const heightAboveTabs = () => page.bannerHeight + page.previewHeight;
 
+// The message about the list takes no place when it is only for screen readers.
+function gridTop() {
+  const shown = libraryStatus.textContent && !libraryStatus.classList.contains("visually-hidden");
+  return heightAboveTabs() + GRID_TOP + (shown ? STATUS_HEIGHT : 0);
+}
+
+function placeAboveCards(element) {
+  if (element.closest("header")) return HEADER;
+  if (element.closest(".banner")) return { top: HEADER.top + HEADER.height, height: page.bannerHeight };
+  if (element.closest(".tabs")) return { ...TABS, top: heightAboveTabs() + TABS.top };
+  if (element.id === "urls") return { ...LINK_FIELD, top: page.bannerHeight + LINK_FIELD.top };
+  if (element.closest("#preview, #probe-err")) {
+    return { top: page.bannerHeight + LINK_FIELD.top + LINK_FIELD.height, height: page.previewHeight };
+  }
+  if (element.matches(".panel")) {
+    return { top: page.bannerHeight + LINK_PANEL.top, height: page.previewHeight + LINK_PANEL.height };
+  }
+  if (element.closest(".panel")) return { ...LINK_OPTIONS, top: heightAboveTabs() + LINK_OPTIONS.top };
+  return { top: 0, height: 0 };
+}
+
 function place(element) {
   if (!element.isConnected || element.closest("[hidden]")) return { top: 0, height: 0 };
   if (element.matches(".page")) return { top: 0, height: pageHeight() };
-  if (element.id === "urls") return { top: page.bannerHeight + LINK_FIELD.top, height: LINK_FIELD.height };
   if (element.closest(".library-controls") || element.id === "library-clear") {
     return { top: heightAboveTabs() + CONTROLS.top, height: CONTROLS.height };
   }
   const row = element.closest(".library-card, #library-player");
-  if (!row) return { top: 0, height: 0 };
-  let top = heightAboveTabs() + GRID_TOP;
+  if (!row) return placeAboveCards(element);
+  let top = gridTop();
   for (const other of row.parentElement.children) {
     if (other === row) break;
     top += rowHeight(other);
@@ -287,7 +313,7 @@ function place(element) {
 
 function pageHeight() {
   const rows = document.querySelector("#library-cards").children;
-  return heightAboveTabs() + GRID_TOP + rows.reduce((sum, row) => sum + rowHeight(row), 0) + PAGE_END;
+  return gridTop() + rows.reduce((sum, row) => sum + rowHeight(row), 0) + PAGE_END;
 }
 
 function scrollTo(top) {
@@ -311,6 +337,7 @@ globalThis.document = Object.assign(new Element("document"), {
   exitFullscreen: () => leaveFullscreen(),
 });
 document.append(...parse(markup.slice(markup.indexOf("<body>"), markup.indexOf("</body>")) + "</body>"));
+const libraryStatus = document.querySelector("#library-status");
 document.body = document.querySelector("body");
 document.documentElement = document.body;
 document.activeElement = document.body;
@@ -327,7 +354,7 @@ globalThis.ResizeObserver = class {
 globalThis.setInterval = () => 0;
 globalThis.fetch = async (url, { body } = {}) => {
   if (!page.answers[url]) return { ok: url === "/api/library", status: 404, json: async () => page.files };
-  const { status = 200, ...answer } = page.answers[url](JSON.parse(body));
+  const { status = 200, ...answer } = page.answers[url](body && JSON.parse(body));
   return { ok: status === 200, status, json: async () => answer };
 };
 const FRAME_MS = 16;

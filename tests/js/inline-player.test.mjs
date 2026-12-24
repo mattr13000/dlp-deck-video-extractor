@@ -40,9 +40,9 @@ beforeEach(async () => {
   document.activeElement = document.body;
   Object.assign(page, { height: 720, bannerHeight: 0, previewHeight: 0, answers: {} });
   page.files = FILES;
+  find("#library-search").value = "";   // typing would delay the message about the list
   choose("library-sort", "newest");
   choose("library-filter", "all");
-  choose("library-search", "");
   resize(1280, 330);
   await refreshLibrary();
   scrollPage(0);
@@ -179,6 +179,19 @@ test("full screen lasts from one video to the next, and the player is under its 
   assert.equal(topOf(player()), 0);
 });
 
+test("after full screen, the page goes to the top of a new video only", () => {
+  for (const [change, shown, top] of [[() => {}, "10", -200], [finishFile, "11", 0]]) {
+    play("10");
+    scrollPage(page.scrollY + 200);
+    enterFullscreen();
+    change();
+    leaveFullscreen();
+    assert.equal(pathAbovePlayer(), clip(shown));
+    assert.equal(topOf(player()), top);
+    find("#library-stop").click();
+  }
+});
+
 test("music ends the full screen of a video", () => {
   play("19");
   enterFullscreen();
@@ -204,6 +217,63 @@ test("a new file keeps in place the video, the card or the controls on screen", 
   leaveFullscreen();
   assert.equal(page.scrollY, 0);
   assert.ok(!page.detached.some(element => element.contains(find("#pl-video"))));
+});
+
+test("a sort that waited for the user to leave the cards keeps the video or the card on screen in place", async () => {
+  const pathOfFirstCard = () => find(".library-card").querySelector(".library-play").dataset.play;
+  choose("library-sort", "longest");
+  for (const [scroll, seen, number] of [[() => {}, player, "60"], [() => center(clip("33")), () => card(clip("33")), "59"]]) {
+    play("10");
+    scroll();
+    const first = pathOfFirstCard();
+    page.files = page.files.map(item => (item.path === clip(number) ? { ...item, duration: 100 - number } : item));
+    await refreshLibrary();
+    assert.equal(pathOfFirstCard(), first, "the focus is still among the cards");
+    const top = topOf(seen());
+    document.activeElement = document.body;
+    find("#library-cards").dispatch("pointerleave");
+    assert.equal(pathOfFirstCard(), clip(number));
+    assert.equal(topOf(seen()), top);
+    find("#library-stop").click();
+  }
+});
+
+test("a list that cannot be loaded keeps the video or the card on screen in place", async () => {
+  const loadList = answer => {
+    page.answers["/api/library"] = answer;
+    return refreshLibrary();
+  };
+  await new Promise(resolve => setTimeout(resolve, 310));   // a search typed in an earlier test delays the message
+  const message = find("#library-status");
+  for (const [scroll, seen] of [[() => {}, player], [() => center(clip("33")), () => card(clip("33"))]]) {
+    play("10");
+    scroll();
+    const top = topOf(seen());
+    for (const [answer, hidden] of [[() => ({ status: 500 }), false], [undefined, true]]) {
+      await loadList(answer);
+      assert.equal(message.classList.contains("visually-hidden"), hidden);
+      assert.equal(topOf(seen()), top, message.textContent);
+    }
+    find("#library-stop").click();
+  }
+  play("10");
+  await loadList(() => ({ status: 503, code: "library_unavailable" }));
+  assert.equal(find(".library-card"), null);
+  assert.equal(isPlaying(), true);
+  assert.equal(topOf(player()), 0, "every card above the video disappears");
+});
+
+test("the focus stays on the media from a video to music, and is not taken from a field", () => {
+  play("19");
+  assert.equal(document.activeElement.id, "pl-video");
+  finishFile();
+  assert.equal(document.activeElement.id, "pl-audio");
+  finishFile();
+  assert.equal(document.activeElement.id, "pl-audio");
+  find("#library-search").focus();
+  finishFile();
+  assert.equal(find("#pl-title").textContent, clip("22"));
+  assert.equal(document.activeElement.id, "library-search");
 });
 
 test("the return bar follows the video, not the buttons under it", () => {
@@ -303,6 +373,17 @@ test("the link field stays in place on a page scrolled slightly down", () => {
   }
 });
 
+// The user presses Retry in the error box, which then disappears with its button.
+function retryAnalysis() {
+  const box = find("#probe-err");
+  box.innerHTML = "<button data-reprobe></button>";
+  box.hidden = false;
+  showPreview(86);
+  tap(find("[data-reprobe]"));
+  box.hidden = true;
+  showPreview(0);
+}
+
 test("a field in use stays in place, even when a part of the video is on screen", () => {
   page.height = 1080;
   play("01");
@@ -312,7 +393,7 @@ test("a field in use stays in place, even when a part of the video is on screen"
     [() => find("#urls").focus(), "#urls"],
     [() => find("#library-search").focus(), "#library-search"],
     [() => find("#urls").dispatch("pointerdown"), "#urls"],   // the resize handle of the field
-    [() => find("#probe-err").dispatch("pointerdown"), "#urls"],   // Retry, then the error box disappears
+    [retryAnalysis, "#urls"],
   ]) {
     find("#pl-video").focus();
     use();
@@ -566,6 +647,13 @@ test("only a move that the page and the browser did not make is a scroll by the 
 
 // In a window of 1080 pixels, the controls and a part of the first video are on screen together.
 const search = () => find("#library-search");
+// In the browser, such a press also takes the focus away from a field.
+function pressEmptySpace(selector) {
+  find(selector).dispatch("pointerdown");
+  document.activeElement = document.body;
+  find(selector).click();
+}
+const pressEmptySpaces = () => [".library-controls", ".tabs", ".panel"].forEach(pressEmptySpace);
 const SITUATIONS = [
   ["the user watches", () => {}, player],
   ["a control is in use", () => tap(search()), search],
@@ -602,6 +690,11 @@ const SITUATIONS = [
   ["the user presses the background after a control", () => {
     tap(search());
     find("#tab-library").dispatch("pointerdown");
+  }, search],
+  ["the user presses empty space above the cards", pressEmptySpaces, player],
+  ["the user presses empty space above the cards after a control", () => {
+    tap(search());
+    pressEmptySpaces();
   }, search],
   ["the user has scrolled away", () => center(clip("09")), () => card(clip("09"))],
 ];
@@ -654,6 +747,44 @@ test("the next file goes in front of a user who watches, and leaves the page to 
       finishFile(error);
       assert.equal(pathAbovePlayer(), clip("02"));
       assert.equal(topOf(kept()), kept === player ? 0 : top, situation[0]);
+      leave();
+    }
+  }
+});
+
+test("only a press on something that the user can operate above the cards is a use", async () => {
+  const banner = action => `<div class="banner"><span>message</span>${action}</div>`;
+  const show = () => {
+    find("#server-banners").innerHTML = banner('<a href="address">Update</a>');
+    find("#banners").innerHTML = banner("<button data-install></button>");
+    find("#probe-err").innerHTML = "<div>message</div><button data-reprobe></button>";
+    find("#probe-err").hidden = find("#name-field").hidden = false;
+    showBanner(20);
+    showPreview(20);
+  };
+  const controls = [
+    "[data-lang=fr] svg", "#server-banners a", "#banners button", "#urls", "#probe-err button", "#name-field span",
+    "#filename", "#btn-reset-name", "#mode button", "#quality", "#playlist", "[data-i18n=whole_playlist]", "#btn-dl",
+    "#select-history span", "#select-library", "[data-i18n=library_search]", "#library-search", "#library-sort",
+  ];
+  const background = [
+    "h1", ".tagline", "header", "#server-banners span", "#banners .banner", ".panel", "#preview", "#pv-title",
+    "#probe-err", "#probe-err div", ".opts", ".hint", ".tabs", ".library-controls", ".wrap", ".page", "#tab-library",
+  ];
+  for (const [selectors, isUse] of [[controls, true], [background, false]]) {
+    for (const selector of selectors) {
+      await enter(["", () => scrollPage(0)]);
+      show();
+      const top = topOf(find(selector));
+      find(selector).dispatch("pointerdown");
+      finishFile();
+      if (isUse) {
+        assert.equal(topOf(find(selector)), top, selector);
+      } else {
+        assert.equal(topOf(player()), 0, selector);
+      }
+      find("#probe-err").hidden = find("#name-field").hidden = true;
+      for (const id of ["server-banners", "banners"]) find("#" + id).innerHTML = "";
       leave();
     }
   }
@@ -741,10 +872,15 @@ test("Clear leaves its place to the search field", async () => {
   assert.equal(card(clip("02")).hidden, false);
 });
 
-test("a control pressed during the smooth scroll to the video stops that scroll", t => {
+const runFrames = count => { for (let frame = 0; frame < count; frame++) nextFrame(); };
+
+function allowSmoothScroll(t) {
   window.matchMedia = () => ({ matches: false });
   t.after(() => delete window.matchMedia);
-  const runFrames = count => { for (let frame = 0; frame < count; frame++) nextFrame(); };
+}
+
+test("a control pressed during the smooth scroll to the video stops that scroll", t => {
+  allowSmoothScroll(t);
   page.height = 1080;
   play("01");
   runFrames(2);
@@ -757,6 +893,41 @@ test("a control pressed during the smooth scroll to the video stops that scroll"
   play("01");
   runFrames(40);
   assert.equal(topOf(player()), 0, "it ends on the video without a press");
+});
+
+test("only what scrolls the page stops the smooth scroll to the video", async t => {
+  const keys = (selector, names, shift) => names.map(name => [
+    `${shift ? "Shift+" : ""}${name} on ${selector}`, () => press(find(selector), name, shift),
+  ]);
+  const lineKeys = ["ArrowUp", "ArrowDown", "Home", "End"];
+  const pageKeys = ["PageUp", "PageDown"];
+  const stops = [
+    ["the wheel", () => find("#pl-video").dispatch("wheel")],
+    ["a finger", () => find("#pl-video").dispatch("touchmove")],
+    ["the scrollbar", () => document.documentElement.dispatch("pointerdown")],
+    ...["#pl-video", "#pl-audio", "#library-search"].flatMap(selector => keys(selector, pageKeys)),
+    ...["body", "#pl-next", "#playlist"].flatMap(selector => keys(selector, [...lineKeys, ...pageKeys])),
+  ];
+  const continues = [
+    ...["#pl-video", "#pl-audio", "#urls", "#library-search", "#library-sort"].flatMap(selector => keys(selector, lineKeys)),
+    ...keys("#pl-video", ["ArrowLeft", "ArrowRight"]),
+    ...keys("#pl-video", pageKeys, true),
+    ...keys("#file-menu [data-command=rename]", lineKeys),   // they move in the menu
+  ];
+  await enter(SITUATIONS[0]);
+  allowSmoothScroll(t);
+  for (const [actions, isStopped] of [[stops, true], [continues, false]]) {
+    for (const [name, act] of actions) {
+      center(clip("09"));
+      find("#library-back").click();
+      runFrames(2);
+      const top = topOf(player());
+      assert.ok(top < 0, "the scroll is on its way");
+      act();
+      runFrames(30);
+      assert.equal(topOf(player()), isStopped ? top : 0, name);
+    }
+  }
 });
 
 test("the video is back in place when the browser has moved the page during full screen", () => {

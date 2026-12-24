@@ -7,7 +7,12 @@ import { arrangeCards } from "./library.js";
 
 const UNWATCHED_SHARE = 0.15;   // with less of the video on screen, the user is looking at something else
 const REVEAL_DURATION_MS = 400;
-const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
+const PAGE_KEYS = ["PageUp", "PageDown"];
+const LINE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"];
+// These elements use the line keys themselves, for the volume, the position in the file, the caret or the choice.
+const LINE_KEY_USERS = "audio, video, textarea, input[type=text], select";
+// All that the user can operate above the cards. The rest is background, even a title or a message.
+const CONTROLS = "a, button, input, label, select, textarea";
 
 let media;
 let item;
@@ -101,14 +106,18 @@ function isAboveCards(element) {
   return $(".page").contains(element) && !element.contains(grid) && !grid.contains(element);
 }
 
+function isBackground(element) {
+  return element.contains($("#library-cards")) || (isAboveCards(element) && !element.closest(CONTROLS));
+}
+
 // A control above the cards is in use once the user has pressed it, focused it or typed in it, until the
 // user scrolls or goes elsewhere. The focus alone does not tell: a resize handle does not take it, and a
 // field keeps it after a scroll.
 function rememberUse({ type, target }) {
   const windowIsBack = type === "focusin" && target === focusAtWindowBlur;
   focusAtWindowBlur = undefined;
-  // A press on the background, or a text selection that ends there, does not go elsewhere.
-  if (changing || windowIsBack || target.contains($("#library-cards"))) return;
+  // A press on the background, or a text selection that ends there, neither starts nor ends a use.
+  if (changing || windowIsBack || isBackground(target)) return;
   settleView();   // a change before this use follows the previous one
   usedControl = isAboveCards(target) ? target : undefined;
   if (usedControl) {
@@ -250,6 +259,11 @@ function revealPlayer() {
   };
   revealFrame = requestAnimationFrame(scroll);
   updateBar();
+}
+
+function scrollsPage({ key, shiftKey, target, defaultPrevented }) {
+  if (shiftKey || defaultPrevented) return false;
+  return PAGE_KEYS.includes(key) || (LINE_KEYS.includes(key) && !target.closest(LINE_KEY_USERS));
 }
 
 function stopReveal() {
@@ -439,7 +453,7 @@ export function initInline(toggle, close) {
     if (event.target === document.documentElement) stopReveal();   // the scrollbar of the window
   });
   window.addEventListener("keydown", event => {
-    if (SCROLL_KEYS.includes(event.key)) stopReveal();
+    if (scrollsPage(event)) stopReveal();
   });
   onLangChange(() => {
     renderMetadata();
