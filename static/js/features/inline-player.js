@@ -11,7 +11,8 @@ const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"
 
 let media;
 let item;
-let view;                      // what was on screen after the last scroll, to put it back after a resize
+let view;                      // what was on screen at the last measure, to put it back when the page changes size
+let controlInUse;              // the last element pressed or focused, when it is above the cards
 let revealFrame;               // set while the page scrolls to the player
 let revealAfterFullscreen = false;
 
@@ -65,32 +66,50 @@ function isOnScreen({ top, bottom }) {
   return bottom > 0 && top < window.innerHeight;
 }
 
-// The elements to keep in place, the most important first: the player when it is watched, then the
-// search controls, then the cards from the middle of the window outwards.
+// A resize handle does not take the focus, and a button can disappear with it: the last element used
+// tells where the user is better than the focus.
+function rememberUse({ target }) {
+  const grid = $("#library-cards");
+  const aboveCards = $(".page").contains(target) && !target.contains(grid) && !grid.contains(target);
+  controlInUse = aboveCards ? target : undefined;
+  updateView();
+}
+
+// The elements to keep in place, the most important first: the control in use, or the link field when
+// that control is gone, the player when it is watched, the link field, the search controls, then the
+// cards from the middle of the window outwards.
 function findAnchors() {
+  const watched = watching();
+  // A page at the top stays there, so that a link preview or a banner appears in front of the user.
+  if (window.scrollY < 1 && !watched) return [];
   const middle = window.innerHeight / 2;
   const distanceToMiddle = ({ top, bottom }) => Math.abs((top + bottom) / 2 - middle);
   const cards = $$(".library-card:not([hidden])").map(measure).filter(isOnScreen)
     .sort((a, b) => distanceToMiddle(a) - distanceToMiddle(b));
-  const controls = [measure($(".library-controls"))].filter(isOnScreen);
-  return [...(watching() ? [measure($("#library-player"))] : []), ...controls, ...cards];
+  const others = [
+    ...(controlInUse ? [controlInUse, $("#urls")] : []), ...(watched ? [$("#library-player")] : []),
+    $("#urls"), $(".library-controls"),
+  ];
+  return [...others.map(measure).filter(isOnScreen), ...cards];
 }
 
 function putBack(anchors) {
   // A change can remove or hide the first choice.
   const anchor = anchors.find(({ element }) => element.isConnected && !element.closest("[hidden]"));
   if (!anchor) return;
-  const shift = anchor.element.getBoundingClientRect().top - anchor.top;
-  if (Math.abs(shift) >= 0.5) window.scrollBy({ top: shift, behavior: "instant" });
+  // The browser drops the fraction of a scroll: round it, or the page drifts after several changes.
+  const shift = Math.round(anchor.element.getBoundingClientRect().top - anchor.top);
+  if (shift) window.scrollBy({ top: shift, behavior: "instant" });
 }
 
-// Called after every scroll, resize and change of full screen. The browser reports a resize once the
-// page has already moved, so the anchors come from the last call.
+// Called after every scroll, resize, press, change of focus and change of full screen. The browser reports a
+// new size once the page has already moved, so the anchors come from the last call. The height of the
+// page is a part of the size: a preview above the tabs can appear just before any of these calls.
 function updateView() {
   if (document.fullscreenElement) {
     if (view) view.size = "";   // the page can change out of sight: put it back when it returns
   } else if (media) {
-    const size = window.innerWidth + "x" + window.innerHeight;
+    const size = [window.innerWidth, window.innerHeight, $(".page").offsetHeight].join("x");
     if (view && !revealFrame && view.size !== size) putBack(view.anchors);
     view = { size, anchors: findAnchors() };
   }
@@ -105,6 +124,7 @@ export function holdView(change, element) {
   const anchors = [...preferred, ...view.anchors];
   change();
   putBack(anchors);
+  view = undefined;   // the page is in place: only measure it again
   updateView();
 }
 
@@ -185,13 +205,14 @@ export function openInline(card, start) {
 }
 
 // Start another file of the queue. The video stays in front of a user who watches it, and the page
-// stays still for a user who has scrolled away.
-export function followInline(start) {
-  const watched = watching();
+// stays still for a user who has scrolled away. The buttons under the video can be on screen without
+// it: a user who clicks one is with the player.
+export function followInline(start, button) {
+  const watched = watching() || Boolean(button && isOnScreen(measure(button)));
   holdView(() => {
     start();
     arrangeCards();
-  });
+  }, watched ? $("#library-player") : undefined);
   if (watched) revealPlayer();
 }
 
@@ -310,11 +331,11 @@ export function initInline(toggle, close) {
   $("#pl-cover").onerror = () => { $("#pl-cover").hidden = true; };
   window.addEventListener("scroll", updateView, { passive: true });
   window.addEventListener("resize", updateView);
+  for (const event of ["pointerdown", "focusin"]) document.addEventListener(event, rememberUse);
   // A change elsewhere in the page, such as a banner above the tabs, must not move the view either.
   new ResizeObserver(() => {
-    if (view && !revealFrame && !document.fullscreenElement) putBack(view.anchors);
+    updateView();
     pointToCard();
-    updateBar();
   }).observe($(".page"));
   document.addEventListener("fullscreenchange", () => {
     updateView();

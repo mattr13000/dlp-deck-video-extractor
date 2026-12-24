@@ -24,7 +24,8 @@
 /* In the Library, the player is a full-width row of the card grid. Dense flow lets the cards that
    follow it in the page fill the row above it. */
 .page { container-type: inline-size; }   /* 100cqw is the window without its scrollbar */
-html:has(.library-with-player) { overflow-anchor: none; }   /* inline-player.js keeps the view in place */
+/* inline-player.js keeps the view in place. For the window, Chrome reads this property on body, not on html. */
+:is(html, body):has(.library-with-player) { overflow-anchor: none; }
 .library-with-player .library-grid { grid-auto-flow: row dense; }
 #library-player {
   --title-line: 100px;   /* also holds a message, so the video, its title and the message fill the window */

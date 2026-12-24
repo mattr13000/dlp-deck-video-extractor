@@ -1,13 +1,17 @@
-// Playback inside the Library page: where the player goes, what stays in place and what gets the focus.
+// Playback inside the Library page: where the player goes, what stays in place, what gets the focus and
+// what stops the file.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
-  card, center, choose, enterFullscreen, find, finishFile, leaveFullscreen, page, pathAbovePlayer, player,
-  resize, scrollPage, showBanner, topOf,
+  card, center, choose, enterFullscreen, find, finishFile, leaveFullscreen, openMenu, page, pathAbovePlayer, player,
+  press, resize, scrollPage, showBanner, showPreview, topOf,
 } from "./library-page.mjs";
+import { initFileMenu } from "../../static/js/features/file-menu.js";
+import { initFiles } from "../../static/js/features/files.js";
 import * as inline from "../../static/js/features/inline-player.js";
 import { initLibrary, refreshLibrary } from "../../static/js/features/library.js";
 import * as playback from "../../static/js/features/player.js";
+import { initTabs } from "../../static/js/features/tabs.js";
 
 const MUSIC = ["20", "21"];
 const clip = number => `clip-${number}.${MUSIC.includes(number) ? "mp3" : "mp4"}`;
@@ -22,9 +26,17 @@ Object.assign(find("#library-search"), { value: "" });
 find("#tab-library").hidden = false;
 playback.initPlayer();
 initLibrary();
+initFiles();
+initFileMenu();
+initTabs();
 
 beforeEach(async () => {
   if (!player().hidden) find("#library-stop").click();
+  for (const id of ["renamer", "deleter"]) find("#" + id).close();
+  find("#file-menu").hidePopover();
+  find("#tab-library").hidden = false;
+  document.activeElement = document.body;
+  Object.assign(page, { height: 720, bannerHeight: 0, previewHeight: 0, answers: {} });
   page.files = numbers.map((number, index) => file(clip(number), 1000 - index));
   choose("library-sort", "newest");
   choose("library-filter", "all");
@@ -38,6 +50,22 @@ function play(number) {
   center(clip(number));
   card(clip(number)).querySelector(".library-play").click();
   window.dispatch("scroll");
+}
+
+function clickCard(number) {
+  card(clip(number)).querySelector(".library-play").click();
+}
+
+const isPlaying = () => !player().hidden && !find("#pl-video").paused;
+const isReleased = () => player().hidden && !find("#pl-video").hasAttribute("src");
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+// The user chooses a command in the menu of a card, then confirms it in the dialog.
+async function changeFile(number, command, form) {
+  openMenu(clip(number));
+  find(`#file-menu [data-command=${command}]`).click();
+  find(form).dispatch("submit");
+  await settle();
 }
 
 const markedPath = () => find(".library-play[aria-current]")?.dataset.play;
@@ -233,6 +261,202 @@ test("a banner that appears above the tabs moves neither the video nor the card 
   assert.equal(topOf(player()), top);
   center(clip("33"));
   assertStays(clip("33"), () => showBanner(0));
+});
+
+test("a link preview or a banner does not move a page at the top", () => {
+  play("10");
+  scrollPage(0);
+  find("#urls").focus();
+  for (const change of [showPreview, showBanner]) {
+    for (const height of [156, 86, 0]) {
+      change(height);
+      assert.equal(page.scrollY, 0);
+    }
+  }
+});
+
+test("the link field stays in place on a page scrolled slightly down", () => {
+  play("10");
+  scrollPage(60);
+  for (const focused of ["#urls", "#library-stop"]) {
+    find(focused).focus();   // an error box takes the focus away when it closes
+    const top = topOf(find("#urls"));
+    for (const change of [showPreview, showBanner]) {
+      for (const height of [156, 86, 0]) {
+        change(height);
+        assert.equal(topOf(find("#urls")), top);
+      }
+    }
+  }
+});
+
+test("a field in use stays in place, even when a part of the video is on screen", () => {
+  page.height = 1080;
+  play("01");
+  scrollPage(60);
+  assert.equal(find("#library-playing").hidden, true);
+  for (const [use, seen] of [
+    [() => find("#urls").focus(), "#urls"],
+    [() => find("#library-search").focus(), "#library-search"],
+    [() => find("#urls").dispatch("pointerdown"), "#urls"],   // the resize handle of the field
+    [() => find("#probe-err").dispatch("pointerdown"), "#urls"],   // Retry, then the error box disappears
+  ]) {
+    find("#pl-video").focus();
+    use();
+    const top = topOf(find(seen));
+    showPreview(156);
+    assert.equal(topOf(find(seen)), top);
+    showPreview(0);
+    assert.equal(topOf(find(seen)), top);
+  }
+});
+
+test("a video partly on screen stays in place under a banner, even at the top of the page", () => {
+  page.height = 1080;
+  play("01");
+  scrollPage(0);
+  assert.equal(find("#library-playing").hidden, true);
+  const top = topOf(player());
+  showBanner(76);
+  assert.equal(topOf(player()), top);
+  showBanner(0);
+  assert.equal(topOf(player()), top);
+});
+
+test("a preview that arrives after the user left the link field moves neither the video nor the card on screen", () => {
+  play("10");
+  find("#urls").focus();
+  scrollPage(page.scrollY + 1);
+  const top = topOf(player());
+  showPreview(156);
+  assert.equal(topOf(player()), top);
+  center(clip("33"));
+  assertStays(clip("33"), () => showPreview(0));
+});
+
+test("a preview that appears just before a scroll, a change of focus or a Library refresh moves nothing", async () => {
+  const events = [() => window.dispatch("scroll"), () => document.dispatch("focusin"), () => refreshLibrary()];
+  play("10");
+  for (const seen of [() => player(), () => card(clip("33"))]) {
+    if (seen() !== player()) center(clip("33"));
+    const top = topOf(seen());
+    for (const event of events) {
+      for (const height of [156, 0]) {
+        page.previewHeight = height;   // the browser has not reported the new size yet
+        await event();
+        showPreview(height);
+        assert.equal(topOf(seen()), top);
+      }
+    }
+  }
+});
+
+test("Next and Previous under the video count as watching it", () => {
+  for (const [button, next] of [["#pl-next", "11"], ["#pl-prev", "09"]]) {
+    play("10");
+    scrollPage(page.scrollY + 560);
+    assert.equal(find("#library-playing").hidden, false);
+    find(button).click();
+    assert.equal(find("#pl-title").textContent, clip(next));
+    assert.equal(topOf(player()), 0);
+  }
+  play("10");
+  center(clip("33"));
+  assertStays(clip("33"), () => find("#pl-next").click());   // Enter on the button, which is off screen
+});
+
+test("Shuffle writes nothing in the file list, which the Library does not show", () => {
+  play("10");
+  find("#pl-shuffle").click();
+  find("#pl-shuffle").click();
+  assert.equal(find("#pl-list").textContent, "");
+});
+
+test("Escape and a second click on the playing card stop the file and give the focus back to the card", () => {
+  for (const close of [() => press(document.activeElement, "Escape"), () => clickCard("10")]) {
+    play("10");
+    assert.equal(isPlaying(), true);
+    close();
+    assert.equal(isReleased(), true);
+    assert.equal(document.activeElement.dataset.play, clip("10"));
+    const { top, bottom } = card(clip("10")).getBoundingClientRect();
+    assert.ok(top >= 0 && bottom <= page.height);
+  }
+});
+
+test("leaving the Library tab stops the file", () => {
+  play("10");
+  find("#select-queue").click();
+  assert.equal(isReleased(), true);
+});
+
+test("the shortcuts work on the page, and not in a field, a dialog or an open menu", () => {
+  play("10");
+  const pressAll = element => {
+    press(element, "k");
+    assert.equal(isPlaying(), true);
+    press(element, "N", true);
+    press(element, "P", true);
+    press(element, "p", true);
+    assert.equal(find("#pl-title").textContent, clip("10"));
+    press(element, "Escape");
+    assert.equal(isPlaying(), true);
+  };
+  pressAll(find("#library-search"));
+  openMenu(clip("33"));
+  pressAll(find("#file-menu [data-command=rename]"));
+  find("#file-menu [data-command=rename]").click();
+  assert.equal(find("#renamer").open, true);
+  pressAll(find("#rn-cancel"));
+  find("#rn-cancel").click();
+  press(document.activeElement, "k");
+  assert.equal(isPlaying(), false);
+  press(document.activeElement, "N", true);
+  assert.equal(find("#pl-title").textContent, clip("11"));
+  press(document.activeElement, "P", true);
+  assert.equal(find("#pl-title").textContent, clip("10"));
+});
+
+test("the file being played is released before the server renames or deletes it", async () => {
+  for (const [command, route, form] of [
+    ["rename", "/api/rename", "#rename-form"], ["delete", "/api/delete", "#delete-form"],
+  ]) {
+    play("10");
+    let released;
+    page.answers[route] = () => {
+      released = isReleased();
+      return { path: clip("10") };
+    };
+    await changeFile("33", command, form);
+    assert.equal(released, false, "another file does not stop playback");
+    await changeFile("10", command, form);
+    assert.equal(released, true);
+  }
+});
+
+test("a file renamed from its card during playback is played under its new name", async () => {
+  play("10");
+  page.answers["/api/rename"] = ({ path }) => {
+    page.files = page.files.map(item => (item.path === path ? file("renamed.mp4", item.modified) : item));
+    return { path: "renamed.mp4" };
+  };
+  await changeFile("11", "rename", "#rename-form");
+  finishFile();
+  assert.equal(find("#pl-title").textContent, "renamed.mp4");
+  assert.equal(pathAbovePlayer(), "renamed.mp4");
+});
+
+test("the card menu stays open while the page only compensates, and closes when the user scrolls", () => {
+  play("10");
+  center(clip("33"));
+  openMenu(clip("33"));
+  const { scrollY } = page;
+  showBanner(50);
+  window.dispatch("scroll");
+  assert.equal(page.scrollY, scrollY + 50);
+  assert.equal(find("#file-menu").popoverOpen, true);
+  scrollPage(page.scrollY + 30);
+  assert.equal(find("#file-menu").popoverOpen, false);
 });
 
 test("the title and Close come after the video in the page, and before it in the window", () => {

@@ -64,6 +64,7 @@ function markFailure(index) {
 }
 
 function renderOrder() {
+  if (!rows.length) return;   // the Library shows its cards instead of this list
   $("#pl-list").replaceChildren(...queue.order.map(index => rows[index]));
 }
 
@@ -133,7 +134,7 @@ function fail(entry) {
   markFailure(queue.index);
   const repeat = repeatMode();
   if (repeat !== "one" && playbackPrefs.automatic && queued && queue.move(direction, repeat === "all")) {
-    playCurrent("player_skipped", entry.name);
+    playCurrent(null, "player_skipped", entry.name);
   } else {
     holdView(() => {
       updateControls();
@@ -216,9 +217,9 @@ function startCurrent(message = "player_selected", ...args) {
   attemptPlay(entry);
 }
 
-function playCurrent(...notice) {
+function playCurrent(button, ...notice) {
   if (inlineOpen()) {
-    followInline(() => startCurrent(...notice));
+    followInline(() => startCurrent(...notice), button);
   } else {
     startCurrent(...notice);
   }
@@ -234,10 +235,10 @@ export function renameQueuedFile(path, newPath) {
   }
 }
 
-function move(step) {
+function move(step, button) {
   if (!queue?.move(step, repeatMode() === "all")) return false;
   direction = step;
-  playCurrent();
+  playCurrent(button);
   return true;
 }
 
@@ -348,8 +349,8 @@ export function initPlayer() {
       shortcut(event);
     }
   });
-  $("#pl-prev").onclick = () => move(-1);
-  $("#pl-next").onclick = () => move(1);
+  $("#pl-prev").onclick = () => move(-1, $("#pl-prev"));
+  $("#pl-next").onclick = () => move(1, $("#pl-next"));
   $("#pl-repeat").onclick = () => {
     const modes = queue.items.length > 1 ? REPEAT_MODES : ["off", "one"];
     playbackPrefs.repeat = modes[(modes.indexOf(repeatMode()) + 1) % modes.length];

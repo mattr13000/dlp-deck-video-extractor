@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-24 (Play Library files inside the page, after second review)
+- What: Keep the link field in place when a link preview, an error or a banner appears during playback, bring the video back when Next or Previous is clicked under it, leave the hidden file list empty on Shuffle, and test the ways to stop a file.
+- Why: The review found that the page jumped away from the link field and could lose the player. The browser also moved the page on its own, because Chrome reads overflow-anchor on body and not on html.
+- Next: Listen to the player with a screen reader.
+
 ## APP-24 (Play Library files inside the page, after review)
 - What: Keep the player under the card of the file being played, in full screen too, hold what the user looks at still during every change of the page, scroll smoothly to the video, and test these rules on a page in memory.
 - Why: The review found that the page jumped on Close, automatic next, sort and search, and that the player stayed under the wrong card. The user asked for a player that follows the file and for a smooth scroll.
