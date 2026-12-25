@@ -2,6 +2,16 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-27 (Keep the hover preview working while the page scrolls, after browser check)
+- What: Let the browser report the card under a still mouse after a scroll or a refresh, instead of stopping on every scroll. Remove an untested fallback for browsers that cannot report a painted frame.
+- Why: A small scroll ended the excerpt, and it could not start again until the mouse left the card.
+- Next: Accept the excerpt start, length and wait in daily use.
+
+## APP-27 (Play a short preview when hovering a Library card)
+- What: Play a silent six-second excerpt inside a video thumbnail after the mouse rests on it for half a second, and release the file as soon as it leaves. Describe the badges and the excerpt in the README.
+- Why: Let people recognize a video without opening it.
+- Next: Check it in the browser with long, short, vertical and broken files.
+
 ## APP-25 (Keep the speed list open and ignore stray double clicks, after second review)
 - What: Keep the list of speeds open until a choice, keep the shortcuts after choosing a file in the player window, ignore the rest of a double click on Previous or Next when it lands elsewhere in the player, and show the time under the pointer without waiting for the picture.
 - Why: The second review found that the mouse could not choose a speed, that K and the arrows stopped in the window, and that a double click on Next could pause the video and open full screen.
