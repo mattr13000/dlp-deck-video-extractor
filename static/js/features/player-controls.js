@@ -16,14 +16,14 @@ export function positionAt(x, left, width, duration) {
 // Playback surface            Seek         Page      Playback    Player
 // Position                    Seek         Range     Playback    Player
 // Volume, speed               Native       Native    Native      Player
-// Bar buttons                 Seek         Page      Button      Player
-// Editing, lists, menus, tabs Native       Native    Native      Native
+// Bar buttons, file list      Seek         Page      Button      Player
+// Editing, choices, menus, tabs Native       Native    Native      Native
 // Native audio                Native       Native    Native      Native
 export function ownsPlaybackKey(target, key) {
   if (target.closest("#pl-volume, #pl-speed")) return key.startsWith("Arrow") || key === " ";
   if (target.closest("#pl-position")) return false;
   return Boolean(target.closest(
-    'audio, input, textarea, select, [contenteditable], [role="tablist"], [role="menu"], [popover], #pl-list',
+    'audio, input, textarea, select, [contenteditable], [role="tablist"], [role="menu"], [popover]',
   ));
 }
 
@@ -46,6 +46,8 @@ export function initVideoControls(toggle, ignoreClick) {
   let drag;
   let seekPointer;
   let mouseControl;
+  let speedPressed = false;
+  const openList = window.CSS?.supports("selector(:open)") ? ":open" : ":focus";
 
   // Move focus before a focused control becomes unavailable.
   function handOff(control) {
@@ -69,12 +71,21 @@ export function initVideoControls(toggle, ignoreClick) {
     pip.setAttribute("aria-pressed", String(document.pictureInPictureElement === video));
   }
 
+  // Hiding the bar moves the focus, which would close the list of speeds.
+  function isInUse() {
+    return mouseControl || (speedPressed ? speed.matches(openList) : bar.querySelector(":focus-visible"));
+  }
+
   function reveal() {
     clearTimeout(idleTimer);
     surface.classList.remove("controls-idle");
     if (video.hidden || video.paused || drag) return;
     idleTimer = setTimeout(() => {
-      if (video.paused || bar.querySelector(":focus-visible")) return;
+      if (video.paused) return;
+      if (isInUse()) {
+        reveal();
+        return;
+      }
       handOff(bar);
       preview.leave();
       surface.classList.add("controls-idle");
@@ -92,7 +103,12 @@ export function initVideoControls(toggle, ignoreClick) {
 
   position.oninput = () => { video.currentTime = Number(position.value); };
   volume.oninput = () => { video.volume = Number(volume.value); };
-  speed.onchange = () => { video.playbackRate = Number(speed.value); };
+  speed.onchange = () => {
+    video.playbackRate = Number(speed.value);
+    if (speedPressed) handOff(speed);
+  };
+  speed.onpointerdown = () => { speedPressed = true; };
+  speed.onblur = () => { speedPressed = false; };
   mute.onclick = () => { video.muted = !video.muted; };
   play.onclick = toggle;
   fullscreen.onclick = toggleFullscreen;
@@ -175,7 +191,7 @@ export function initVideoControls(toggle, ignoreClick) {
     if (!surface.classList.contains("controls-idle")) reveal();
   });
   document.addEventListener("pointerup", () => {
-    if (mouseControl) handOff(mouseControl);
+    if (mouseControl && document.activeElement !== speed) handOff(mouseControl);
     mouseControl = undefined;
   });
   document.addEventListener("pointercancel", () => { mouseControl = undefined; });
