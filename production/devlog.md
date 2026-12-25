@@ -12,6 +12,31 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 - Why: Let people recognize a video without opening it.
 - Next: Check it in the browser with long, short, vertical and broken files.
 
+## APP-25 (Show the right picture on the seek bar)
+- What: Draw a seek picture only once the browser has painted the frame of that position, instead of when it reports the end of the seek.
+- Why: On some positions of H.264 files the picture was an empty box, because the first frame came a few milliseconds after the end of the seek. Later pictures could also be one position late.
+- Next: Take in the second review, then merge.
+
+## APP-25 (Cover plain card text in the player regression test)
+- What: Exercise the card's media type text and the player's title as pointer targets.
+- Why: Both presses must end use of Search so the next file can follow the video.
+- Next: Finish the remaining browser and screen-reader acceptance checks.
+
+## APP-25 (Keep the seek bar responsive during playback)
+- What: Keep keyboard shortcuts available after using the bar, show completed seek pictures during pointer movement, and hide idle video controls in every player view.
+- Why: Seeking, queue navigation, and returning from full screen should keep working while the video changes.
+- Next: Confirm the idle behavior and finish browser and screen-reader acceptance.
+
+## APP-25 (Keep keyboard seeking available when music opens)
+- What: Focus the audio surface when music opens or follows a video, so Left and Right seek immediately. Native audio controls still receive their own keys when focused.
+- Why: Edge did not seek when the native audio element itself had initial focus.
+- Next: Verify spoken seek time with a screen reader and confirm the scope of native overflow controls.
+
+## APP-25 (Show a picture of the moment on the seek bar)
+- What: Add a shared video control bar with on-demand seek pictures, previous and next buttons, keyboard seeking and full-screen queue playback.
+- Why: Let people find a moment in a video while it plays and navigate the queue from the video itself.
+- Next: Finish the browser acceptance checks and confirm which browser-specific controls belong in the shared bar.
+
 ## APP-26 (Show duration and quality on Library thumbnails, after review)
 - What: Keep saved images and durations while older video previews wait for dimensions. Retry missing dimensions no more than once a minute while the card is visible. Test how cards display and announce badges.
 - Why: A locked file, missing tool or timeout could erase a working preview during the upgrade.

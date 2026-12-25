@@ -34,10 +34,18 @@ class Events {
   }
 
   dispatch(type, init = {}) {
-    const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+    const event = {
+      type, target: this, defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.stopped = true; },
+      ...init,
+    };
     const path = [];
     for (let node = this; node; node = node.parentElement ?? (node === window ? null : node === document ? window : document)) path.push(node);
-    for (const node of path.toReversed()) node.notify(event, true);
+    for (const node of path.toReversed()) {
+      node.notify(event, true);
+      if (event.stopped) return;
+    }
     for (const node of path) {
       node["on" + type]?.(event);
       node.notify(event, false);
@@ -432,7 +440,7 @@ export function openMenu(path) {
 }
 
 export function enterFullscreen() {
-  document.fullscreenElement = find("#pl-video");
+  document.fullscreenElement = find("#pl-media");
   document.dispatch("fullscreenchange");
 }
 

@@ -10,6 +10,7 @@ import { initFileMenu } from "../../static/js/features/file-menu.js";
 import { initFiles } from "../../static/js/features/files.js";
 import * as inline from "../../static/js/features/inline-player.js";
 import { initLibrary, refreshLibrary } from "../../static/js/features/library.js";
+import { ownsPlaybackKey } from "../../static/js/features/player-controls.js";
 import * as playback from "../../static/js/features/player.js";
 import { initTabs } from "../../static/js/features/tabs.js";
 
@@ -172,7 +173,7 @@ test("full screen lasts from one video to the next, and the player is under its 
   enterFullscreen();
   finishFile();
   find("#pl-next").click();
-  assert.equal(document.fullscreenElement?.id, "pl-video");
+  assert.equal(document.fullscreenElement?.id, "pl-media");
   assert.ok(!page.detached.some(element => element.contains(find("#pl-video"))), "moving the video would end full screen");
   leaveFullscreen();
   assert.equal(pathAbovePlayer(), clip("12"));
@@ -267,9 +268,11 @@ test("the focus stays on the media from a video to music, and is not taken from 
   play("19");
   assert.equal(document.activeElement.id, "pl-video");
   finishFile();
-  assert.equal(document.activeElement.id, "pl-audio");
+  assert.equal(document.activeElement.id, "pl-media");
+  assert.equal(find("#pl-audio").hidden, false);
   finishFile();
-  assert.equal(document.activeElement.id, "pl-audio");
+  assert.equal(document.activeElement.id, "pl-media");
+  assert.equal(find("#pl-audio").hidden, false);
   find("#library-search").focus();
   finishFile();
   assert.equal(find("#pl-title").textContent, clip("22"));
@@ -906,10 +909,10 @@ test("only what scrolls the page stops the smooth scroll to the video", async t 
     ["a finger", () => find("#pl-video").dispatch("touchmove")],
     ["the scrollbar", () => document.documentElement.dispatch("pointerdown")],
     ...["#pl-video", "#pl-audio", "#library-search"].flatMap(selector => keys(selector, pageKeys)),
-    ...["body", "#pl-next", "#playlist"].flatMap(selector => keys(selector, [...lineKeys, ...pageKeys])),
+    ...["body", "#pl-video", "#pl-next", "#playlist"].flatMap(selector => keys(selector, [...lineKeys, ...pageKeys])),
   ];
   const continues = [
-    ...["#pl-video", "#pl-audio", "#urls", "#library-search", "#library-sort"].flatMap(selector => keys(selector, lineKeys)),
+    ...["#pl-audio", "#pl-position", "#pl-volume", "#urls", "#library-search", "#library-sort"].flatMap(selector => keys(selector, lineKeys)),
     ...keys("#pl-video", ["ArrowLeft", "ArrowRight"]),
     ...keys("#pl-video", pageKeys, true),
     ...keys("#file-menu [data-command=rename]", lineKeys),   // they move in the menu
@@ -969,4 +972,123 @@ test("a smooth scroll ends on the player, even when the page changes on the way"
     previous = progress;
   }
   assert.equal(distance, 0);
+});
+
+test("keyboard seeking and shortcuts stay available on the video bar", () => {
+  play("10");
+  const video = find("#pl-video");
+  const position = find("#pl-position");
+  const surface = find("#pl-media");
+  Object.assign(video, { readyState: 2, duration: 40, currentTime: 10 });
+  video.dispatch("loadedmetadata");
+  position.focus();
+  press(position, "ArrowRight");
+  assert.equal(video.currentTime, 15);
+  assert.equal(document.activeElement, position);
+  press(position, "ArrowLeft");
+  assert.equal(video.currentTime, 10);
+  press(position, "m");
+  assert.equal(video.muted, true);
+  press(position, "m");
+  assert.equal(video.muted, false);
+  surface.requestFullscreen = async () => enterFullscreen();
+  press(position, "f");
+  assert.equal(document.fullscreenElement, surface);
+  press(position, "Escape");
+  assert.equal(document.fullscreenElement, null);
+  const volume = find("#pl-volume");
+  volume.focus();
+  press(volume, "ArrowRight");
+  assert.equal(video.currentTime, 10);
+  press(volume, "k");
+  assert.equal(video.paused, true);
+  press(volume, "Escape");
+  assert.equal(player().hidden, true);
+});
+
+test("disabling a focused navigation button hands focus to playback", () => {
+  play("59");
+  const next = find("#pl-next");
+  next.focus();
+  next.click();
+  assert.equal(next.disabled, true);
+  assert.equal(document.activeElement, find("#pl-media"));
+  assert.equal(find("#pl-prev").disabled, false);
+});
+
+test("each navigation click counts and only the continuation of a card double click is ignored", () => {
+  const button = card(clip("10")).querySelector(".library-play");
+  button.dispatch("click", { detail: 1 });
+  const video = find("#pl-video");
+  const surface = find("#pl-media");
+  surface.requestFullscreen = async () => enterFullscreen();
+  video.dispatch("click", { detail: 2 });
+  video.dispatch("dblclick", { detail: 2 });
+  assert.equal(video.paused, false);
+  assert.equal(document.fullscreenElement, null);
+  video.dispatch("click", { detail: 1 });
+  assert.equal(video.paused, true);
+  video.dispatch("click", { detail: 2 });
+  video.dispatch("dblclick", { detail: 2 });
+  assert.equal(video.paused, false);
+  assert.equal(document.fullscreenElement, surface);
+  const next = find("#pl-next");
+  for (const detail of [1, 2, 3]) next.dispatch("click", { detail });
+  assert.equal(markedPath(), clip("13"));
+  leaveFullscreen();
+});
+
+test("playing controls hide after idle, and activity and pause show them", ({ mock }) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  play("10");
+  const surface = find("#pl-media");
+  const video = find("#pl-video");
+  surface.dispatch("pointermove");
+  mock.timers.tick(2500);
+  assert.equal(surface.classList.contains("controls-idle"), true);
+  press(surface, "ArrowRight");
+  assert.equal(surface.classList.contains("controls-idle"), false);
+  mock.timers.tick(2500);
+  assert.equal(surface.classList.contains("controls-idle"), true);
+  video.pause();
+  video.dispatch("pause");
+  mock.timers.tick(2500);
+  assert.equal(surface.classList.contains("controls-idle"), false);
+});
+
+test("plain text in a card or player ends use of the search control", async () => {
+  for (const getTarget of [() => card(clip("02")).querySelector(".library-kind"), () => find("#pl-title")]) {
+    await enter(SITUATIONS[1]);
+    getTarget().dispatch("pointerdown");
+    finishFile();
+    assert.equal(topOf(player()), 0);
+    leave();
+  }
+});
+
+test("the keyboard ownership table matches the player and surrounding controls", () => {
+  const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "k", "m", "f", "N", "P", "Escape"];
+  for (const [selectors, reserved] of [
+    [["#pl-media", "#pl-position", "#pl-toggle", "#pl-next", "#pl-mute", "#pl-fullscreen", "#pl-pip"], []],
+    [["#pl-volume", "#pl-speed"], keys.slice(0, 5)],
+    [["#pl-audio", "#urls", "#library-search", "#library-sort", "#select-library", "#pl-list"], keys],
+  ]) {
+    for (const selector of selectors) {
+      for (const key of keys) {
+        assert.equal(ownsPlaybackKey(find(selector), key), reserved.includes(key), selector + " " + key);
+      }
+    }
+  }
+});
+
+test("returning to off-screen audio focuses the surface for five-second seeks", () => {
+  play("20");
+  center(clip("45"));
+  const audio = find("#pl-audio");
+  Object.assign(audio, { readyState: 2, duration: 40, currentTime: 10 });
+  assert.equal(find("#library-playing").hidden, false);
+  find("#library-back").click();
+  assert.equal(document.activeElement, find("#pl-media"));
+  press(document.activeElement, "ArrowRight");
+  assert.equal(audio.currentTime, 15);
 });

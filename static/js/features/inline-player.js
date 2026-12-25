@@ -10,7 +10,7 @@ const REVEAL_DURATION_MS = 400;
 const PAGE_KEYS = ["PageUp", "PageDown"];
 const LINE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"];
 // These elements use the line keys themselves, for the volume, the position in the file, the caret or the choice.
-const LINE_KEY_USERS = "audio, video, textarea, input[type=text], select";
+const LINE_KEY_USERS = "audio, textarea, input[type=text], input[type=range], select";
 // All that the user can operate above the cards. The rest is background, even a title or a message.
 const CONTROLS = "a, button, input, label, select, textarea";
 
@@ -214,6 +214,8 @@ export function holdView(change, { asked, newFile } = {}) {
   });
   const choices = { ...view?.anchors, asked: asked ? [measure(asked)].filter(isOnScreen) : [] };
   const anchors = holds ? keep.flatMap(choice => choices[choice]) : [];
+  const focus = document.activeElement;
+  const hadPlayerFocus = $("#library-player").contains(focus);
   const outerChange = changing;
   changing = true;
   try {
@@ -221,6 +223,7 @@ export function holdView(change, { asked, newFile } = {}) {
   } finally {
     changing = outerChange;
   }
+  if (hadPlayerFocus && media && document.activeElement === document.body) focusPlayback(media);
   putBack(anchors);
   if (holds) view = undefined;   // the page is in place: only measure it again
   updateView();
@@ -275,7 +278,7 @@ function stopReveal() {
 
 function backToPlayer() {
   revealPlayer();
-  media.focus({ preventScroll: true });
+  focusPlayback(media);
 }
 
 // ---- Open, follow and close ----
@@ -414,10 +417,16 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// Leave the audio controls free to handle their own arrow keys when the user tabs into them.
+export function focusPlayback(element) {
+  const target = element.id === "pl-audio" ? $("#pl-media") : element;
+  target.focus({ preventScroll: true });
+}
+
 function updateBar() {
   const bar = $("#library-playing");
   const hide = !media || watching();
-  if (hide && bar.contains(document.activeElement)) media?.focus({ preventScroll: true });
+  if (hide && media && bar.contains(document.activeElement)) focusPlayback(media);
   bar.hidden = hide;
   if (hide) return;
   const arrow = $("#pl-media").getBoundingClientRect().top < 0 ? "↑ " : "↓ ";
