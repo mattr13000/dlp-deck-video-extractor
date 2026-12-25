@@ -12,6 +12,11 @@ Newest first. Include the ticket ID and title, What, Why and Next.
 - Why: Let people recognize a video without opening it.
 - Next: Check it in the browser with long, short, vertical and broken files.
 
+## APP-25 (Keep the speed list open and ignore stray double clicks, after second review)
+- What: Keep the list of speeds open until a choice, keep the shortcuts after choosing a file in the player window, ignore the rest of a double click on Previous or Next when it lands elsewhere in the player, and show the time under the pointer without waiting for the picture.
+- Why: The second review found that the mouse could not choose a speed, that K and the arrows stopped in the window, and that a double click on Next could pause the video and open full screen.
+- Next: Try the player on real videos and confirm the choices listed in the ticket.
+
 ## APP-25 (Show the right picture on the seek bar)
 - What: Draw a seek picture only once the browser has painted the frame of that position, instead of when it reports the end of the seek.
 - Why: On some positions of H.264 files the picture was an empty box, because the first frame came a few milliseconds after the end of the seek. Later pictures could also be one position late.
