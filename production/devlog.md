@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-27 (Keep the hover preview working while the page scrolls, after browser check)
+- What: Let the browser report the card under a still mouse after a scroll or a refresh, instead of stopping on every scroll. Remove an untested fallback for browsers that cannot report a painted frame.
+- Why: A small scroll ended the excerpt, and it could not start again until the mouse left the card.
+- Next: Accept the excerpt start, length and wait in daily use.
+
 ## APP-27 (Play a short preview when hovering a Library card)
 - What: Play a silent six-second excerpt inside a video thumbnail after the mouse rests on it for half a second, and release the file as soon as it leaves. Describe the badges and the excerpt in the README.
 - Why: Let people recognize a video without opening it.

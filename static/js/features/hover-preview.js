@@ -56,11 +56,7 @@ export function createHoverPreview({ createVideo, canPlay }) {
       excerpt = chooseExcerpt(video.duration);
       restart();
       // The thumbnail stays until a frame is painted: the end of the seek comes too early.
-      if (video.requestVideoFrameCallback) {
-        video.requestVideoFrameCallback(reveal);
-      } else {
-        listen("timeupdate", () => { if (video.currentTime > excerpt.start) reveal(); });
-      }
+      video.requestVideoFrameCallback(reveal);
     });
     listen("timeupdate", () => {
       if (!canPlay(cover)) {
@@ -99,8 +95,6 @@ export function initHoverPreview() {
     preview.hover(event.pointerType === "mouse" ? event.target.closest("#library-cards .library-cover") : null);
   });
   document.documentElement.addEventListener("pointerleave", () => preview.hover(null));
-  // A click plays the file, and a scroll can carry the thumbnail away before the mouse moves.
-  document.addEventListener("click", preview.stop, true);
-  window.addEventListener("scroll", preview.stop, { passive: true });
+  document.addEventListener("click", preview.stop, true);   // a click plays the file
   document.addEventListener("visibilitychange", preview.stop);
 }
