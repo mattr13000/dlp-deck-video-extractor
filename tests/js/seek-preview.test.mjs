@@ -117,7 +117,7 @@ test("a finished seek waits for its own frame before the next one starts", t => 
   assert.equal(reader.position, 20);
   reader.present();
   assert.deepEqual(drawn, [8, 20]);
-  assert.equal(times.at(-1), 20);
+  assert.deepEqual(times, [8, 20, 30]);
   assert.equal(reader.position, 30);
 });
 

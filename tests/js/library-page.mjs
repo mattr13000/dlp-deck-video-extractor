@@ -233,6 +233,7 @@ function parsePiece(piece) {
     return element => !excluded(element);
   }
   if (piece === ":popover-open") return element => element.popoverOpen;
+  if (piece === ":focus") return element => document.activeElement === element;
   if (piece.startsWith(":")) return () => false;   // :hover
   if (piece.startsWith("#")) return element => element.id === piece.slice(1);
   if (piece.startsWith(".")) return element => element.classList.contains(piece.slice(1));

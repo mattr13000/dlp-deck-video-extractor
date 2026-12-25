@@ -1038,7 +1038,48 @@ test("each navigation click counts and only the continuation of a card double cl
   leaveFullscreen();
 });
 
-test("playing controls hide after idle, and activity and pause show them", ({ mock }) => {
+test("a double click on Previous or Next that ends on the video does not act on it", () => {
+  play("10");
+  const video = find("#pl-video");
+  find("#pl-media").requestFullscreen = async () => enterFullscreen();
+  for (const [id, path] of [["#pl-next", clip("11")], ["#pl-prev", clip("10")]]) {
+    find(id).dispatch("click", { detail: 1 });
+    for (const detail of [2, 3]) video.dispatch("click", { detail });
+    video.dispatch("dblclick", { detail: 2 });
+    assert.equal(markedPath(), path);
+    assert.equal(video.paused, false);
+    assert.equal(document.fullscreenElement, null);
+  }
+});
+
+test("a triple click on a card leaves its video playing", () => {
+  card(clip("10")).querySelector(".library-play").dispatch("click", { detail: 1 });
+  const video = find("#pl-video");
+  for (const detail of [2, 3]) video.dispatch("click", { detail });
+  assert.equal(video.paused, false);
+});
+
+test("the speed list stays open after a mouse press and while the bar would hide", ({ mock }) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  play("10");
+  const speed = find("#pl-speed");
+  const surface = find("#pl-media");
+  speed.dispatch("pointerdown");
+  speed.focus();
+  speed.dispatch("pointerup", { pointerId: 1 });
+  assert.equal(document.activeElement, speed);
+  mock.timers.tick(10_000);
+  assert.equal(document.activeElement, speed);
+  assert.equal(surface.classList.contains("controls-idle"), false);
+  speed.value = "1.5";
+  speed.dispatch("change");
+  assert.equal(find("#pl-video").playbackRate, 1.5);
+  assert.equal(document.activeElement, surface);
+  mock.timers.tick(2500);
+  assert.equal(surface.classList.contains("controls-idle"), true);
+});
+
+test("playing controls hide after idle, and activity, a held button and pause show them", ({ mock }) => {
   mock.timers.enable({ apis: ["setTimeout"] });
   play("10");
   const surface = find("#pl-media");
@@ -1048,6 +1089,13 @@ test("playing controls hide after idle, and activity and pause show them", ({ mo
   assert.equal(surface.classList.contains("controls-idle"), true);
   press(surface, "ArrowRight");
   assert.equal(surface.classList.contains("controls-idle"), false);
+  mock.timers.tick(2500);
+  assert.equal(surface.classList.contains("controls-idle"), true);
+  const volume = find("#pl-volume");
+  volume.dispatch("pointerdown");
+  mock.timers.tick(5000);
+  assert.equal(surface.classList.contains("controls-idle"), false);
+  volume.dispatch("pointerup", { pointerId: 1 });
   mock.timers.tick(2500);
   assert.equal(surface.classList.contains("controls-idle"), true);
   video.pause();
@@ -1069,9 +1117,9 @@ test("plain text in a card or player ends use of the search control", async () =
 test("the keyboard ownership table matches the player and surrounding controls", () => {
   const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "k", "m", "f", "N", "P", "Escape"];
   for (const [selectors, reserved] of [
-    [["#pl-media", "#pl-position", "#pl-toggle", "#pl-next", "#pl-mute", "#pl-fullscreen", "#pl-pip"], []],
+    [["#pl-media", "#pl-position", "#pl-toggle", "#pl-next", "#pl-mute", "#pl-fullscreen", "#pl-pip", "#pl-list"], []],
     [["#pl-volume", "#pl-speed"], keys.slice(0, 5)],
-    [["#pl-audio", "#urls", "#library-search", "#library-sort", "#select-library", "#pl-list"], keys],
+    [["#pl-audio", "#urls", "#library-search", "#library-sort", "#select-library"], keys],
   ]) {
     for (const selector of selectors) {
       for (const key of keys) {

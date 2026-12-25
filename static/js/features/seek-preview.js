@@ -44,7 +44,7 @@ export function createSeekPreview(label, picture, showTime) {
   function show(url, time) {
     clearTimeout(releaseTimer);
     label.hidden = false;
-    if (picture.hidden) showTime(time);
+    showTime(time);
     if (failedUrl === url) return;
     if (video) {
       request.target = time;
@@ -75,7 +75,6 @@ export function createSeekPreview(label, picture, showTime) {
       const visible = !label.hidden;
       release();
       label.hidden = !visible;
-      if (visible) showTime(request.target);
     };
     reader.src = url;
   }
@@ -126,7 +125,6 @@ export function createSeekPreview(label, picture, showTime) {
     const left = (picture.width - width) / 2;
     const top = (picture.height - height) / 2;
     picture.getContext("2d").drawImage(video, left, top, width, height);
-    showTime(finished);
     picture.hidden = false;
     if (request.target !== finished) seek();
   }

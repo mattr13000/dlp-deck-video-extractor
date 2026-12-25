@@ -20,8 +20,7 @@ let notice;
 let queued;
 let passage = {};
 let videoControls;
-let previousClickWasCard = false;
-let suppressCardClick = false;
+let clickOrigin = null;
 const mediaPrefs = { volume: 1, muted: false, playbackRate: 1 };
 
 function announce(key, ...args) {
@@ -393,17 +392,22 @@ function shortcut(event) {
   }
 }
 
+// The page moves after a click on a card, Previous or Next. The rest of a double click then lands on
+// something else in the player, often the video, and must not act on it.
+function isStrayClick({ detail, target }) {
+  if (detail < 2 || !clickOrigin || !target.closest("#pl-body")) return false;
+  return clickOrigin.matches(".library-play") || !target.closest("#pl-navigation button");
+}
+
 export function initPlayer() {
   const dialog = $("#player");
-  videoControls = initVideoControls(togglePlayback, event =>
-    event.type === "mousedown" ? event.detail === 2 && previousClickWasCard : suppressCardClick);
+  videoControls = initVideoControls(togglePlayback, isStrayClick);
   document.addEventListener("mousedown", event => {
-    if (event.detail === 2 && previousClickWasCard && event.target.closest("#pl-body")) event.preventDefault();
+    if (isStrayClick(event)) event.preventDefault();
   }, true);
   document.addEventListener("click", event => {
-    suppressCardClick = event.detail === 2 && previousClickWasCard;
-    previousClickWasCard = event.detail === 1 && Boolean(event.target.closest(".library-play"));
-    if (suppressCardClick && event.target.closest("#pl-body")) {
+    if (event.detail < 2) clickOrigin = event.target.closest(".library-play, #pl-navigation button");
+    if (isStrayClick(event)) {
       event.preventDefault();
       event.stopPropagation();
     }
