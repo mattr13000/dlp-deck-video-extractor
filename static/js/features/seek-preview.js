@@ -10,13 +10,13 @@ export class LatestSeek {
   }
 
   finish() {
-    const current = this.active === this.target;
+    const finished = this.active;
     this.active = undefined;
-    return current;
+    return finished;
   }
 }
 
-export function createSeekPreview(label, picture) {
+export function createSeekPreview(label, picture, showTime) {
   let video;
   let request;
   let releaseTimer;
@@ -36,6 +36,7 @@ export function createSeekPreview(label, picture) {
   function show(url, time) {
     clearTimeout(releaseTimer);
     label.hidden = false;
+    if (picture.hidden) showTime(time);
     if (failedUrl === url) return;
     if (video) {
       request.target = time;
@@ -60,8 +61,10 @@ export function createSeekPreview(label, picture) {
     reader.onerror = () => {
       if (video !== reader) return;
       failedUrl = url;
+      const visible = !label.hidden;
       release();
-      label.hidden = false;
+      label.hidden = !visible;
+      if (visible) showTime(request.target);
     };
     reader.src = url;
   }
@@ -70,19 +73,16 @@ export function createSeekPreview(label, picture) {
     if (!video?.readyState) return;
     const time = request.begin();
     if (time === undefined) return;
-    if (video.currentTime === time && video.readyState >= 2) {
-      display();
+    if (video.currentTime === time) {
+      if (video.readyState >= 2) display();
     } else {
       video.currentTime = time;
     }
   }
 
   function display() {
-    if (!request.finish()) {
-      seek();
-      return;
-    }
-    if (!video.videoWidth || label.hidden) return;
+    const finished = request.finish();
+    if (finished === undefined || !video.videoWidth || label.hidden) return;
     picture.height = Math.round(picture.width * Math.min(1.25, video.videoHeight / video.videoWidth));
     const scale = Math.min(picture.width / video.videoWidth, picture.height / video.videoHeight);
     const width = video.videoWidth * scale;
@@ -90,7 +90,9 @@ export function createSeekPreview(label, picture) {
     const left = (picture.width - width) / 2;
     const top = (picture.height - height) / 2;
     picture.getContext("2d").drawImage(video, left, top, width, height);
+    showTime(finished);
     picture.hidden = false;
+    if (request.target !== finished) seek();
   }
 
   function leave() {

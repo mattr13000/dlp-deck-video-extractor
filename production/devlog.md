@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-25 (Keep the seek bar responsive during playback)
+- What: Keep keyboard shortcuts available after using the bar, show completed seek pictures during pointer movement, and hide idle video controls in every player view.
+- Why: Seeking, queue navigation, and returning from full screen should keep working while the video changes.
+- Next: Confirm the idle behavior and finish browser and screen-reader acceptance.
+
 ## APP-25 (Keep keyboard seeking available when music opens)
 - What: Focus the audio surface when music opens or follows a video, so Left and Right seek immediately. Native audio controls still receive their own keys when focused.
 - Why: Edge did not seek when the native audio element itself had initial focus.

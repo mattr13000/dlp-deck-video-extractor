@@ -214,6 +214,8 @@ export function holdView(change, { asked, newFile } = {}) {
   });
   const choices = { ...view?.anchors, asked: asked ? [measure(asked)].filter(isOnScreen) : [] };
   const anchors = holds ? keep.flatMap(choice => choices[choice]) : [];
+  const focus = document.activeElement;
+  const hadPlayerFocus = $("#library-player").contains(focus);
   const outerChange = changing;
   changing = true;
   try {
@@ -221,6 +223,7 @@ export function holdView(change, { asked, newFile } = {}) {
   } finally {
     changing = outerChange;
   }
+  if (hadPlayerFocus && media && document.activeElement === document.body) focusPlayback(media);
   putBack(anchors);
   if (holds) view = undefined;   // the page is in place: only measure it again
   updateView();
@@ -275,7 +278,7 @@ function stopReveal() {
 
 function backToPlayer() {
   revealPlayer();
-  media.focus({ preventScroll: true });
+  focusPlayback(media);
 }
 
 // ---- Open, follow and close ----

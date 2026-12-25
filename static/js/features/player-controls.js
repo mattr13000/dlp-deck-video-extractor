@@ -12,6 +12,21 @@ export function positionAt(x, left, width, duration) {
   if (width > 0) return seekBy(0, duration, (x - left) / width * duration);
 }
 
+// Focus owner                 Left/Right   Up/Down   Space       K/M/F/Shift+N/P/Escape
+// Playback surface            Seek         Page      Playback    Player
+// Position                    Seek         Range     Playback    Player
+// Volume, speed               Native       Native    Native      Player
+// Bar buttons                 Seek         Page      Button      Player
+// Editing, lists, menus, tabs Native       Native    Native      Native
+// Native audio                Native       Native    Native      Native
+export function ownsPlaybackKey(target, key) {
+  if (target.closest("#pl-volume, #pl-speed")) return key.startsWith("Arrow") || key === " ";
+  if (target.closest("#pl-position")) return false;
+  return Boolean(target.closest(
+    'audio, input, textarea, select, [contenteditable], [role="tablist"], [role="menu"], [popover], #pl-list',
+  ));
+}
+
 export function initVideoControls(toggle, ignoreClick) {
   const surface = $("#pl-media");
   const video = $("#pl-video");
@@ -26,13 +41,21 @@ export function initVideoControls(toggle, ignoreClick) {
   const pip = $("#pl-pip");
   const label = $("#pl-preview");
   const previewTime = $("#pl-preview-time");
-  const preview = createSeekPreview(label, $("#pl-picture"));
+  const preview = createSeekPreview(label, $("#pl-picture"), time => { previewTime.textContent = fmtTime(time); });
   let idleTimer;
-  let clickTimer;
+  let drag;
+  let seekPointer;
+  let mouseControl;
+
+  // Move focus before a focused control becomes unavailable.
+  function handOff(control) {
+    if (control.contains(document.activeElement)) surface.focus({ preventScroll: true });
+  }
 
   function update() {
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const time = fmtTime(video.currentTime);
+    if (!duration) handOff(position);
     position.disabled = !duration;
     position.max = duration;
     position.value = video.currentTime;
@@ -49,9 +72,10 @@ export function initVideoControls(toggle, ignoreClick) {
   function reveal() {
     clearTimeout(idleTimer);
     surface.classList.remove("controls-idle");
-    if (document.fullscreenElement !== surface) return;
+    if (video.hidden || video.paused || drag) return;
     idleTimer = setTimeout(() => {
-      if (bar.querySelector(":focus-visible")) return;
+      if (video.paused || bar.querySelector(":focus-visible")) return;
+      handOff(bar);
       preview.leave();
       surface.classList.add("controls-idle");
     }, 2500);
@@ -79,27 +103,87 @@ export function initVideoControls(toggle, ignoreClick) {
     change.catch(() => {});
   };
 
-  position.onpointermove = event => {
+  function pointerTime(event) {
     const bounds = position.getBoundingClientRect();
-    const time = positionAt(event.clientX, bounds.left, bounds.width, video.duration);
+    return positionAt(event.clientX, bounds.left, bounds.width, video.duration);
+  }
+
+  function startDrag(event, pointerId) {
+    const time = pointerTime(event);
+    if (event.button !== 0 || drag || time === undefined) return;
+    event.preventDefault();
+    surface.focus({ preventScroll: true });
+    drag = { id: pointerId, playing: !video.paused };
+    video.pause();
+    video.currentTime = time;
+  }
+  position.onpointerdown = event => {
+    if (event.button !== 0 || drag) return;
+    seekPointer = event.pointerId;
+    position.setPointerCapture(seekPointer);
+    if (event.pointerType !== "mouse") startDrag(event, seekPointer);
+  };
+  position.onmousedown = event => {
+    // Mouse events carry the browser's click count, including after the page moves.
+    if (ignoreClick(event)) {
+      event.preventDefault();
+    } else {
+      startDrag(event, seekPointer);
+    }
+  };
+  position.onpointermove = event => {
+    const time = pointerTime(event);
     if (time === undefined) return;
     label.style.setProperty("--preview-x", (event.clientX - bar.getBoundingClientRect().left) + "px");
-    previewTime.textContent = fmtTime(time);
     preview.show(video.currentSrc || video.src, time);
   };
+  function finishDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    const { playing } = drag;
+    drag = undefined;
+    if (playing) {
+      // Resume just before the end so normal queue advancement can run.
+      if (video.currentTime >= video.duration) video.currentTime = Math.max(0, video.duration - 0.01);
+      toggle();
+    }
+    const bounds = position.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) preview.leave();
+    reveal();
+  }
+  document.addEventListener("pointermove", event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const time = pointerTime(event);
+    if (time !== undefined) video.currentTime = time;
+  }, true);
+  position.onlostpointercapture = finishDrag;
+  document.addEventListener("pointerup", finishDrag);
+  document.addEventListener("pointercancel", finishDrag);
   position.onpointerleave = preview.leave;
   surface.onpointermove = reveal;
-  bar.onpointerleave = reveal;
-  bar.onfocusout = reveal;
+  surface.onpointerdown = event => {
+    mouseControl = event.target.closest("#pl-controls, #pl-navigation");
+    reveal();
+  };
+  surface.onfocusin = event => {
+    if (mouseControl?.contains(event.target) && event.target.matches("button, #pl-position")) {
+      handOff(event.target);
+    }
+    reveal();
+  };
+  surface.onfocusout = () => queueMicrotask(() => {
+    if (!surface.classList.contains("controls-idle")) reveal();
+  });
+  document.addEventListener("pointerup", () => {
+    if (mouseControl) handOff(mouseControl);
+    mouseControl = undefined;
+  });
+  document.addEventListener("pointercancel", () => { mouseControl = undefined; });
   video.onclick = event => {
-    if (ignoreClick() || event.detail > 1) return;
-    clearTimeout(clickTimer);
-    clickTimer = setTimeout(() => { if (!ignoreClick()) toggle(); }, 250);
+    if (!ignoreClick(event)) toggle();
   };
-  video.ondblclick = () => {
-    clearTimeout(clickTimer);
-    if (!ignoreClick()) toggleFullscreen();
-  };
+  video.ondblclick = event => { if (!ignoreClick(event)) toggleFullscreen(); };
+  for (const event of ["play", "pause", "ended"]) video.addEventListener(event, reveal);
   for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "volumechange",
     "ratechange", "enterpictureinpicture", "leavepictureinpicture"]) video.addEventListener(event, update);
   document.addEventListener("fullscreenchange", () => {
@@ -109,9 +193,11 @@ export function initVideoControls(toggle, ignoreClick) {
   onLangChange(update);
 
   return {
-    update, reveal, toggleFullscreen,
+    update, reveal, toggleFullscreen, handOff,
+    get dragging() { return Boolean(drag); },
     release() {
-      clearTimeout(clickTimer);
+      drag = undefined;
+      mouseControl = undefined;
       clearTimeout(idleTimer);
       surface.classList.remove("controls-idle");
       preview.release();

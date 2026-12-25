@@ -6,7 +6,7 @@ import { onLangChange, t } from "../i18n/i18n.js";
 import {
   closeInline, focusPlayback, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
 } from "./inline-player.js";
-import { initVideoControls, seekBy } from "./player-controls.js";
+import { initVideoControls, ownsPlaybackKey, seekBy } from "./player-controls.js";
 import { visibleLibraryItems } from "./library.js";
 import { passageTarget, PlayQueue, setPassagePoint } from "./play-queue.js";
 import { playbackPrefs, REPEAT_MODES, savePrefs } from "./prefs.js";
@@ -20,7 +20,8 @@ let notice;
 let queued;
 let passage = {};
 let videoControls;
-let ignoreClicksUntil = 0;
+let previousClickWasCard = false;
+let suppressCardClick = false;
 const mediaPrefs = { volume: 1, muted: false, playbackRate: 1 };
 
 function announce(key, ...args) {
@@ -56,8 +57,11 @@ function updateControls() {
   $("#pl-next").setAttribute("aria-disabled", String(queue.adjacent(1, wrap) === -1));
   for (const id of ["#pl-prev", "#pl-next"]) {
     const button = $(id);
-    button.disabled = button.getAttribute("aria-disabled") === "true";
+    const disabled = button.getAttribute("aria-disabled") === "true";
+    if (disabled) videoControls.handOff(button);
+    button.disabled = disabled;
   }
+  if (queue.items.length < 2) videoControls.handOff($("#pl-navigation"));
   $("#pl-navigation").hidden = queue.items.length < 2;
   $("#pl-auto").setAttribute("aria-pressed", String(playbackPrefs.automatic));
   $("#pl-shuffle").setAttribute("aria-pressed", String(playbackPrefs.shuffle));
@@ -134,6 +138,8 @@ function showMedia(shown) {
   const actions = $("#pl-video-actions");
   const navigation = $("#pl-navigation");
   const audioNavigation = $("#pl-audio-navigation");
+  if (shown !== $("#pl-video")) videoControls.handOff(controls);
+  if (!audio) videoControls.handOff(audioNavigation);
   $("#pl-video").hidden = shown !== $("#pl-video");
   $("#pl-audio").hidden = !audio;
   controls.hidden = shown !== $("#pl-video");
@@ -198,13 +204,14 @@ function changePassage(point) {
 
 function finishCurrent(entry) {
   const { media } = entry;
-  if (!isCurrent(entry) || entry.failed || !media.ended || loopPassage(entry, true)) return;
+  if (!isCurrent(entry) || entry.failed || videoControls.dragging || !media.ended || loopPassage(entry, true)) return;
   const repeat = repeatMode();
   if (repeat !== "one") {
     if (!queued || !playbackPrefs.automatic || move(1) || repeat === "off") return;
   }
   media.currentTime = 0;
   videoControls.update();
+  videoControls.reveal();
   attemptPlay(entry);
 }
 
@@ -243,6 +250,7 @@ function startCurrent(message = "player_selected", ...args) {
   media.defaultPlaybackRate = mediaPrefs.playbackRate;
   media.src = fileUrl(path);
   videoControls.update();
+  videoControls.reveal();
   attemptPlay(entry);
 }
 
@@ -266,7 +274,6 @@ export function renameQueuedFile(path, newPath) {
 
 function move(step, button) {
   if (!queue?.move(step, repeatMode() === "all")) return false;
-  if (button && inlineOpen()) ignoreClicksUntil = performance.now() + 450;
   direction = step;
   playCurrent(button);
   return true;
@@ -293,7 +300,6 @@ export function openPlayer(opener, selection) {
   rows = [];
   if (queued && !library) renderQueue();
   if (library) {
-    ignoreClicksUntil = performance.now() + 450;
     openInline(opener.closest(".library-card"), startCurrent);
     focusPlayback(source.media);
     return;
@@ -349,11 +355,9 @@ function shortcut(event) {
   const { target, key } = event;
   if (!source || event.defaultPrevented || event.isComposing
       || event.ctrlKey || event.altKey || event.metaKey
-      || target.closest("input, textarea, select, [contenteditable]")) return;
+      || ownsPlaybackKey(target, key)) return;
   videoControls.reveal();
   if (!event.shiftKey && (key === "ArrowLeft" || key === "ArrowRight")) {
-    if (target.closest('[role="tablist"], [role="menu"], [popover], #pl-list')) return;
-    if (target.closest("audio")) return;
     const offset = key === "ArrowLeft" ? -5 : 5;
     const { media } = source;
     if (!media.readyState && !source.failed) {
@@ -391,7 +395,19 @@ function shortcut(event) {
 
 export function initPlayer() {
   const dialog = $("#player");
-  videoControls = initVideoControls(togglePlayback, () => performance.now() < ignoreClicksUntil);
+  videoControls = initVideoControls(togglePlayback, event =>
+    event.type === "mousedown" ? event.detail === 2 && previousClickWasCard : suppressCardClick);
+  document.addEventListener("mousedown", event => {
+    if (event.detail === 2 && previousClickWasCard && event.target.closest("#pl-body")) event.preventDefault();
+  }, true);
+  document.addEventListener("click", event => {
+    suppressCardClick = event.detail === 2 && previousClickWasCard;
+    previousClickWasCard = event.detail === 1 && Boolean(event.target.closest(".library-play"));
+    if (suppressCardClick && event.target.closest("#pl-body")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   onClick("[data-play]", (opener, event) => {
     if (event.detail > 1 && opener.classList.contains("library-play")) return;
     openPlayer(opener);
@@ -411,7 +427,7 @@ export function initPlayer() {
   dialog.addEventListener("keydown", shortcut);
   document.addEventListener("keydown", event => {
     if (!inlineOpen() || document.querySelector("dialog[open], [popover]:popover-open")
-        || event.target.closest("input, textarea, select, [contenteditable]")) return;
+        || ownsPlaybackKey(event.target, event.key)) return;
     if (event.key === "Escape" && !document.fullscreenElement && !event.defaultPrevented) {
       event.preventDefault();
       closePlayer();
@@ -419,12 +435,8 @@ export function initPlayer() {
       shortcut(event);
     }
   });
-  $("#pl-prev").onclick = event => {
-    if (event.detail <= 1 || event.detail === undefined) move(-1, $("#pl-prev"));
-  };
-  $("#pl-next").onclick = event => {
-    if (event.detail <= 1 || event.detail === undefined) move(1, $("#pl-next"));
-  };
+  $("#pl-prev").onclick = () => move(-1, $("#pl-prev"));
+  $("#pl-next").onclick = () => move(1, $("#pl-next"));
   $("#pl-repeat").onclick = () => {
     const modes = queue.items.length > 1 ? REPEAT_MODES : ["off", "one"];
     playbackPrefs.repeat = modes[(modes.indexOf(repeatMode()) + 1) % modes.length];

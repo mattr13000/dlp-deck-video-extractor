@@ -1,7 +1,8 @@
 /* Shared playback controls, player layout and independently scrollable queue. */
 #player { max-width: min(94vw, 100%); max-height: 94vh; overflow: auto; color-scheme: dark; }
 #player video, #player audio { width: 100%; }
-#player video { max-height: 46vh; background: var(--video-surface); border-radius: var(--radius); }
+#player:has(#pl-video:not([hidden])) { width: min(840px, 94vw); }
+#player video { height: 46vh; object-fit: contain; background: var(--video-surface); border-radius: var(--radius); }
 #pl-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #pl-status, #pl-body > .hint { margin-block: 8px; overflow-wrap: anywhere; }
 #pl-status:empty { margin: 0; }
@@ -81,6 +82,11 @@
 #pl-media:fullscreen { background: var(--video-surface); }
 #pl-media:fullscreen #pl-video { display: block; width: 100%; height: 100%; max-height: none; object-fit: contain; }
 #pl-media:fullscreen.controls-idle { cursor: none; }
-#pl-media:fullscreen.controls-idle #pl-controls { visibility: hidden; }
+#pl-media.controls-idle #pl-controls { visibility: hidden; }
 #pl-video { vertical-align: middle; }
 #pl-video-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+#player #pl-video-actions { flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
+#player #pl-video-actions #pl-navigation { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
+#player #pl-volume { min-width: 24px; }
+#pl-position { touch-action: none; }
