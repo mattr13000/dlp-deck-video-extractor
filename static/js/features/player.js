@@ -4,8 +4,9 @@ import { $, onClick } from "../core/dom.js";
 import { baseName, fileUrl, fmtTime, VIDEO_EXT } from "../core/format.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import {
-  closeInline, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
+  closeInline, focusPlayback, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
 } from "./inline-player.js";
+import { initVideoControls, ownsPlaybackKey, seekBy } from "./player-controls.js";
 import { visibleLibraryItems } from "./library.js";
 import { passageTarget, PlayQueue, setPassagePoint } from "./play-queue.js";
 import { playbackPrefs, REPEAT_MODES, savePrefs } from "./prefs.js";
@@ -18,6 +19,9 @@ let currentRow;
 let notice;
 let queued;
 let passage = {};
+let videoControls;
+let previousClickWasCard = false;
+let suppressCardClick = false;
 const mediaPrefs = { volume: 1, muted: false, playbackRate: 1 };
 
 function announce(key, ...args) {
@@ -51,6 +55,14 @@ function updateControls() {
   const wrap = repeatMode() === "all";
   $("#pl-prev").setAttribute("aria-disabled", String(queue.adjacent(-1, wrap) === -1));
   $("#pl-next").setAttribute("aria-disabled", String(queue.adjacent(1, wrap) === -1));
+  for (const id of ["#pl-prev", "#pl-next"]) {
+    const button = $(id);
+    const disabled = button.getAttribute("aria-disabled") === "true";
+    if (disabled) videoControls.handOff(button);
+    button.disabled = disabled;
+  }
+  if (queue.items.length < 2) videoControls.handOff($("#pl-navigation"));
+  $("#pl-navigation").hidden = queue.items.length < 2;
   $("#pl-auto").setAttribute("aria-pressed", String(playbackPrefs.automatic));
   $("#pl-shuffle").setAttribute("aria-pressed", String(playbackPrefs.shuffle));
 }
@@ -109,6 +121,7 @@ function rememberMedia() {
 
 function stopMedia() {
   if (!source) return;
+  videoControls.release();
   rememberMedia();
   const { media, events } = source;
   source = null;
@@ -120,7 +133,19 @@ function stopMedia() {
 }
 
 function showMedia(shown) {
-  for (const media of [$("#pl-video"), $("#pl-audio")]) media.hidden = media !== shown;
+  const audio = shown === $("#pl-audio");
+  const controls = $("#pl-controls");
+  const actions = $("#pl-video-actions");
+  const navigation = $("#pl-navigation");
+  const audioNavigation = $("#pl-audio-navigation");
+  if (shown !== $("#pl-video")) videoControls.handOff(controls);
+  if (!audio) videoControls.handOff(audioNavigation);
+  $("#pl-video").hidden = shown !== $("#pl-video");
+  $("#pl-audio").hidden = !audio;
+  controls.hidden = shown !== $("#pl-video");
+  audioNavigation.hidden = !audio;
+  if (audio && navigation.parentElement !== audioNavigation) audioNavigation.append(navigation);
+  if (!audio && navigation.parentElement !== actions) $("#pl-toggle").after(navigation);
 }
 
 function isCurrent(entry) {
@@ -179,17 +204,20 @@ function changePassage(point) {
 
 function finishCurrent(entry) {
   const { media } = entry;
-  if (!isCurrent(entry) || entry.failed || !media.ended || loopPassage(entry, true)) return;
+  if (!isCurrent(entry) || entry.failed || videoControls.dragging || !media.ended || loopPassage(entry, true)) return;
   const repeat = repeatMode();
   if (repeat !== "one") {
     if (!queued || !playbackPrefs.automatic || move(1) || repeat === "off") return;
   }
   media.currentTime = 0;
+  videoControls.update();
+  videoControls.reveal();
   attemptPlay(entry);
 }
 
 function startCurrent(message = "player_selected", ...args) {
-  const mediaFocused = document.activeElement === source?.media;
+  const focus = document.activeElement;
+  const mediaFocused = source && (focus === source.media || focus === $("#pl-media"));
   const { path, name = baseName(path) } = queue.current;
   const media = $(VIDEO_EXT.test(path) ? "#pl-video" : "#pl-audio");
   stopMedia();
@@ -202,10 +230,17 @@ function startCurrent(message = "player_selected", ...args) {
   showMedia(media);
   if (inlineOpen()) showInlineFile(entry, queue.current);
   // Music has nothing to show in the full screen of a video.
-  if (document.fullscreenElement && document.fullscreenElement !== media) document.exitFullscreen();
-  if (mediaFocused) media.focus({ preventScroll: true });
+  if (document.fullscreenElement === $("#pl-media") && media.id === "pl-audio") document.exitFullscreen();
+  if (mediaFocused) focusPlayback(source.media);
   Object.assign(media, mediaPrefs);
   const options = { signal: entry.events.signal };
+  media.addEventListener("loadedmetadata", () => {
+    if (!entry.pendingSeek) return;
+    const time = seekBy(media.currentTime, media.duration, entry.pendingSeek);
+    entry.pendingSeek = 0;
+    if (time !== undefined) media.currentTime = time;
+    videoControls.update();
+  }, options);
   media.addEventListener("ended", () => finishCurrent(entry), options);
   media.addEventListener("timeupdate", () => loopPassage(entry, false), options);
   media.addEventListener("seeked", () => loopPassage(entry, false), options);
@@ -214,6 +249,8 @@ function startCurrent(message = "player_selected", ...args) {
   }, options);
   media.defaultPlaybackRate = mediaPrefs.playbackRate;
   media.src = fileUrl(path);
+  videoControls.update();
+  videoControls.reveal();
   attemptPlay(entry);
 }
 
@@ -264,7 +301,7 @@ export function openPlayer(opener, selection) {
   if (queued && !library) renderQueue();
   if (library) {
     openInline(opener.closest(".library-card"), startCurrent);
-    source.media.focus({ preventScroll: true });
+    focusPlayback(source.media);
     return;
   }
   const panel = opener.closest('[role="tabpanel"]');
@@ -273,10 +310,11 @@ export function openPlayer(opener, selection) {
     button.dataset.play === path && button.closest("[data-job]")?.dataset.job === job
     && !button.closest("[hidden]"))), selection?.fallback ?? panel);
   startCurrent();
-  source.media.focus({ preventScroll: true });   // Space then plays or pauses, natively
+  focusPlayback(source.media);
 }
 
 function resetPlayer() {
+  if (document.fullscreenElement === $("#pl-media")) document.exitFullscreen();
   stopMedia();
   showMedia();
   queue = null;
@@ -315,14 +353,41 @@ function togglePlayback() {
 
 function shortcut(event) {
   const { target, key } = event;
-  if (!source || event.defaultPrevented || event.repeat || event.isComposing
+  if (!source || event.defaultPrevented || event.isComposing
       || event.ctrlKey || event.altKey || event.metaKey
-      || target.closest("input, textarea, select, [contenteditable]")) return;
+      || ownsPlaybackKey(target, key)) return;
+  videoControls.reveal();
+  if (!event.shiftKey && (key === "ArrowLeft" || key === "ArrowRight")) {
+    const offset = key === "ArrowLeft" ? -5 : 5;
+    const { media } = source;
+    if (!media.readyState && !source.failed) {
+      source.pendingSeek = Math.max(0, (source.pendingSeek ?? 0) + offset);
+      event.preventDefault();
+      return;
+    }
+    const time = seekBy(media.currentTime, media.duration, offset);
+    if (time === undefined) return;
+    event.preventDefault();
+    source.media.currentTime = time;
+    videoControls.update();
+    return;
+  }
+  if (event.repeat) return;
   const letter = key.toLowerCase();
+  if (!event.shiftKey && letter === "m" && !target.closest("audio")) {
+    event.preventDefault();
+    source.media.muted = !source.media.muted;
+    return;
+  }
+  if (!event.shiftKey && letter === "f" && source.media.id === "pl-video") {
+    event.preventDefault();
+    videoControls.toggleFullscreen();
+    return;
+  }
   if (event.shiftKey && queued && (letter === "n" || letter === "p")) {
     event.preventDefault();
     move(letter === "n" ? 1 : -1);
-  } else if (!event.shiftKey && (letter === "k" || (key === " " && !target.closest("button, a, audio, video")))) {
+  } else if (!event.shiftKey && (letter === "k" || (key === " " && !target.closest("button, a, audio")))) {
     event.preventDefault();
     togglePlayback();
   }
@@ -330,18 +395,39 @@ function shortcut(event) {
 
 export function initPlayer() {
   const dialog = $("#player");
-  onClick("[data-play]", opener => openPlayer(opener));
+  videoControls = initVideoControls(togglePlayback, event =>
+    event.type === "mousedown" ? event.detail === 2 && previousClickWasCard : suppressCardClick);
+  document.addEventListener("mousedown", event => {
+    if (event.detail === 2 && previousClickWasCard && event.target.closest("#pl-body")) event.preventDefault();
+  }, true);
+  document.addEventListener("click", event => {
+    suppressCardClick = event.detail === 2 && previousClickWasCard;
+    previousClickWasCard = event.detail === 1 && Boolean(event.target.closest(".library-play"));
+    if (suppressCardClick && event.target.closest("#pl-body")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+  onClick("[data-play]", (opener, event) => {
+    if (event.detail > 1 && opener.classList.contains("library-play")) return;
+    openPlayer(opener);
+  });
   $("#pl-close").onclick = () => closePlayer();
   initInline(togglePlayback, () => closePlayer(false));
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    closePlayer();
+    if (!document.fullscreenElement) closePlayer();
   });
   dialog.addEventListener("close", () => { if (!dialog.open && !inlineOpen()) resetPlayer(); });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || document.fullscreenElement !== $("#pl-media")) return;
+    event.preventDefault();
+    videoControls.toggleFullscreen();
+  }, true);
   dialog.addEventListener("keydown", shortcut);
   document.addEventListener("keydown", event => {
     if (!inlineOpen() || document.querySelector("dialog[open], [popover]:popover-open")
-        || event.target.closest("input, textarea, select, [contenteditable]")) return;
+        || ownsPlaybackKey(event.target, event.key)) return;
     if (event.key === "Escape" && !document.fullscreenElement && !event.defaultPrevented) {
       event.preventDefault();
       closePlayer();
