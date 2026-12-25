@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-25 (Show the right picture on the seek bar)
+- What: Draw a seek picture only once the browser has painted the frame of that position, instead of when it reports the end of the seek.
+- Why: On some positions of H.264 files the picture was an empty box, because the first frame came a few milliseconds after the end of the seek. Later pictures could also be one position late.
+- Next: Take in the second review, then merge.
+
 ## APP-25 (Cover plain card text in the player regression test)
 - What: Exercise the card's media type text and the player's title as pointer targets.
 - Why: Both presses must end use of Search so the next file can follow the video.

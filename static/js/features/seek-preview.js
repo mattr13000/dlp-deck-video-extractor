@@ -16,14 +16,22 @@ export class LatestSeek {
   }
 }
 
+// The browser can report a finished seek before it can draw the new frame.
+const FRAME_WAIT_MS = 250;
+
 export function createSeekPreview(label, picture, showTime) {
   let video;
   let request;
   let releaseTimer;
+  let frameTimer;
+  let frames = 0;
+  let framesBefore = 0;
+  let arrived = false;
   let failedUrl;
 
   function release() {
     clearTimeout(releaseTimer);
+    clearTimeout(frameTimer);
     label.hidden = true;
     picture.hidden = true;
     if (!video) return;
@@ -47,16 +55,19 @@ export function createSeekPreview(label, picture, showTime) {
     request.target = time;
     const reader = document.createElement("video");
     video = reader;
+    frames = framesBefore = 0;
+    arrived = false;
     reader.muted = true;
     reader.preload = "auto";
+    watchFrames(reader);
     reader.onloadedmetadata = () => {
       if (video === reader) seek();
     };
     reader.onloadeddata = () => {
-      if (video === reader && !reader.seeking && request.active !== undefined) display();
+      if (video === reader && !reader.seeking) arrive();
     };
     reader.onseeked = () => {
-      if (video === reader) display();
+      if (video === reader) arrive();
     };
     reader.onerror = () => {
       if (video !== reader) return;
@@ -74,13 +85,38 @@ export function createSeekPreview(label, picture, showTime) {
     const time = request.begin();
     if (time === undefined) return;
     if (video.currentTime === time) {
-      if (video.readyState >= 2) display();
+      if (video.readyState >= 2) arrive();
     } else {
+      arrived = false;
+      framesBefore = frames;
       video.currentTime = time;
     }
   }
 
+  function watchFrames(reader) {
+    reader.requestVideoFrameCallback?.(() => {
+      if (video !== reader) return;
+      frames += 1;
+      if (arrived) display();
+      watchFrames(reader);
+    });
+  }
+
+  function arrive() {
+    arrived = true;
+    if (frames > framesBefore) {
+      display();
+      return;
+    }
+    // A seek inside the same frame paints nothing new: the last picture is still right.
+    clearTimeout(frameTimer);
+    frameTimer = setTimeout(() => {
+      if (frames || !video.requestVideoFrameCallback) display();
+    }, FRAME_WAIT_MS);
+  }
+
   function display() {
+    clearTimeout(frameTimer);
     const finished = request.finish();
     if (finished === undefined || !video.videoWidth || label.hidden) return;
     picture.height = Math.round(picture.width * Math.min(1.25, video.videoHeight / video.videoWidth));
