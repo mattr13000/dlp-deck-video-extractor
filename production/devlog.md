@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-26 (Show duration and quality on Library thumbnails, after review)
+- What: Keep saved images and durations while older video previews wait for dimensions. Retry missing dimensions no more than once a minute while the card is visible. Test how cards display and announce badges.
+- Why: A locked file, missing tool or timeout could erase a working preview during the upgrade.
+- Next: Review at acceptance.
+
 ## APP-26 (Show duration and quality on Library thumbnails)
 - What: Show duration on each thumbnail when known, and show a standard quality label for video. Fill in video dimensions as older previews are refreshed.
 - Why: Let people compare video quality and length at a glance while browsing the Library.

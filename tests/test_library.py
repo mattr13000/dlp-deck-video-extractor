@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 
 class LibraryTests(TestCase):
@@ -29,6 +29,44 @@ class LibraryTests(TestCase):
                 generate.assert_called_once_with(path)
             item, = scan(root)
             self.assertEqual((item["duration"], item["width"], item["height"]), (12, 1920, 804))
+
+    def test_old_preview_survives_probe_failures_and_recovers(self):
+        from dlp_deck.library import cache, scan
+        failures = {
+            "locked": OSError("locked"),
+            "missing": None,
+            "timeout": subprocess.TimeoutExpired("ffprobe", 10),
+        }
+        for reason, failure in failures.items():
+            with self.subTest(reason=reason), TemporaryDirectory() as folder:
+                root = Path(folder)
+                path = root / "clip.mp4"
+                path.touch()
+                key = cache.version(path, path.stat())
+                target = root / (key + ".json")
+                target.write_text(json.dumps({"duration": 12, "image": "ZnJhbWU="}))
+                result = SimpleNamespace(stdout=b'{"streams":[{"codec_type":"video","width":1920,"height":804}]}')
+                with patch.object(cache, "CACHE_DIR", root), patch.object(
+                    cache.time, "time", return_value=100
+                ) as clock, patch.object(cache.shutil, "which", return_value=None if failure is None else "ffprobe"
+                ) as which, patch.object(cache.subprocess, "run", side_effect=failure) as run:
+                    self.assertEqual(cache.thumbnail(path), b"frame")
+                    self.assertEqual(cache.thumbnail(path), b"frame")
+                    self.assertEqual(which.call_count, 1)
+                    self.assertEqual(run.call_count, int(failure is not None))
+                    self.assertEqual(scan(root)[0]["duration"], 12)
+                    self.assertEqual(json.loads(target.read_text())["image"], "ZnJhbWU=")
+                    clock.return_value += cache.UPGRADE_RETRY_SECONDS
+                    self.assertTrue(scan(root)[0]["preview_retry"])
+                    which.return_value = "ffprobe"
+                    run.side_effect = None
+                    run.return_value = result
+                    self.assertEqual(cache.thumbnail(path), b"frame")
+                    self.assertEqual(cache.thumbnail(path), b"frame")
+                    self.assertEqual(which.call_args_list, [call("ffprobe"), call("ffprobe")])
+                    item, = scan(root)
+                    self.assertEqual((item["duration"], item["width"], item["height"]), (12, 1920, 804))
+                    self.assertFalse(item["preview_retry"])
 
     def test_scan_filters_and_lists_nested_media(self):
         from dlp_deck.library import scan

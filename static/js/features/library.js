@@ -74,6 +74,7 @@ async function loadPreview() {
   const { image } = entry;
   entry.attempted = true;
   observer.unobserve(entry.card);
+  entry.loadingPreview = true;
   loadingPreview = true;
   let temporaryFailure = false;
   try {
@@ -95,6 +96,7 @@ async function loadPreview() {
   } finally {
     // Any other failure is final for this version of the file.
     if (temporaryFailure) setTimeout(() => retryPreview(entry), PREVIEW_RETRY_MS);
+    entry.loadingPreview = false;
     loadingPreview = false;
     schedulePreview();
   }
@@ -190,6 +192,7 @@ function reconcile(items) {
       entry.item = item;
       updateBadges(entry);
     }
+    if (item.preview_retry && entry?.attempted && !entry.loadingPreview) retryPreview(entry);
   }
   return { structural, changed };
 }

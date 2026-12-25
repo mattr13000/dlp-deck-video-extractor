@@ -19,7 +19,9 @@ from dlp_deck.core.settings import (
 )
 
 CACHE_DIR = LIBRARY_CACHE_DIR
-FORMATS = "mov,matroska,mp3,ogg,flac,wav,aac"
+UPGRADE_RETRY_SECONDS = 60
+# Restrict demuxers and protocols so disguised playlists cannot open other files.
+SOURCE_OPTIONS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,mp3,ogg,flac,wav,aac"]
 _slots = threading.BoundedSemaphore(LIBRARY_TOOL_WORKERS)
 _lock = threading.Lock()
 _active = set()
@@ -34,7 +36,8 @@ def version(path, info):
 
 def metadata(key):
     with _lock:
-        return _metadata.get(key, (None, (None, None)))
+        seconds, dimensions, retry_at = _metadata.get(key, (None, (None, None), None))
+    return seconds, dimensions, retry_at is not None and time.time() >= retry_at
 
 
 def _run(tool, args):
@@ -54,8 +57,7 @@ def _run(tool, args):
 
 
 def _generate(path):
-    # Restrict demuxers as well as protocols so disguised playlists cannot open other files.
-    source = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS]
+    source = SOURCE_OPTIONS
     filename = str(path)
     seconds, cover, dimensions = _probe(source, filename)
     # The first frame is often black: take one a little later.
@@ -120,21 +122,54 @@ def _sweep():
 
 def _preview(path, key):
     target = CACHE_DIR / (key + ".json")
+    from dlp_deck.library import media_kind
+
     try:
         data = json.loads(target.read_text())
-        width, height = data["dimensions"]
-        os.utime(target)
         image = base64.b64decode(data["image"]) if data["image"] else None
-        return data["duration"], image, (width, height)
-    except (OSError, ValueError, KeyError):
-        seconds, image, dimensions = _generate(path)
+        seconds = data["duration"]
+        dimensions = tuple(data.get("dimensions", (None, None)))
+        retry_at = data.get("retry_at")
+    except (OSError, ValueError, KeyError, TypeError):
+        data = None
+    if data is not None:
         try:
-            CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            _write(target, {"duration": seconds, "dimensions": dimensions,
-                            "image": base64.b64encode(image).decode() if image else None})
+            os.utime(target)
         except OSError:
             pass
-        return seconds, image, dimensions
+        if "dimensions" in data:
+            return seconds, image, dimensions, retry_at
+        # The in-memory deadline also covers a failed cache write.
+        with _lock:
+            _, _, memory_retry_at = _metadata.get(key, (None, (None, None), None))
+        retry_at = memory_retry_at if memory_retry_at is not None else retry_at
+        if retry_at is not None and time.time() < retry_at:
+            return seconds, image, dimensions, retry_at
+
+        if image or retry_at is not None:
+            measured, _, dimensions = _probe(SOURCE_OPTIONS, str(path))
+        else:
+            measured, image, dimensions = _generate(path)
+        if seconds is None:
+            seconds = measured
+        retry_at = None
+        if media_kind(path) == "video" and not all(dimensions):
+            retry_at = time.time() + UPGRADE_RETRY_SECONDS
+    else:
+        seconds, image, dimensions = _generate(path)
+        retry_at = None
+
+    record = {"duration": seconds, "image": base64.b64encode(image).decode() if image else None}
+    if retry_at is None:
+        record["dimensions"] = dimensions
+    else:
+        record["retry_at"] = retry_at
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        _write(target, record)
+    except OSError:
+        pass
+    return seconds, image, dimensions, retry_at
 
 
 def thumbnail(path):
@@ -147,10 +182,15 @@ def thumbnail(path):
             raise AppError("library_preview_busy", 503)
         _active.add(key)
     try:
-        seconds, image, dimensions = _preview(path, key)
+        seconds, image, dimensions, retry_at = _preview(path, key)
         _sweep()
         with _lock:
-            _metadata[key] = (seconds, dimensions)
+            previous_seconds, previous_dimensions, _ = _metadata.get(key, (None, (None, None), None))
+            _metadata[key] = (
+                previous_seconds if seconds is None else seconds,
+                dimensions if all(dimensions) else previous_dimensions,
+                retry_at,
+            )
             _metadata.move_to_end(key)
             if len(_metadata) > LIBRARY_DURATION_LIMIT:
                 _metadata.popitem(last=False)
