@@ -78,6 +78,8 @@ Use Set A and Set B to mark a passage at the current playback positions. B must 
 
 Open the **Playlists** tab to create, rename, delete, or play a collection. Use **Add to playlist** in the **⋮** menu of a Library card to add video or audio to a new or existing playlist. Drag entries or use **Move up** and **Move down** to reorder them. Unavailable entries stay in the playlist and playback skips them. Deleting a playlist keeps its media files. A **Whole playlist** download creates a playlist with the files that finished, in source order. Downloading the same playlist again appends new items and keeps your name, order and removals.
 
+Each card shows the duration of the file and, for a video, its quality (such as 1080p or 4K). Rest the mouse on a video thumbnail for half a second to watch a silent excerpt of about six seconds, which repeats until you leave. There is no excerpt for music, for the file being played, or when the system asks for reduced motion.
+
 Previews use the embedded cover, or else a frame near the start, and need ffmpeg. They are made for visible cards, and for the other results when sorting by duration. They are kept in `data/library/`; previews unused for a week are deleted.
 
 ## Automatic recovery
@@ -234,7 +236,7 @@ static/
   js/main.js               wires every feature, then starts
   js/core/                 dom, api, format, toast, shared state
   js/i18n/                 i18n.js (t(), language switch), en.js, fr.js
-  js/features/             one module per feature: analysis, filename, download, queue, history, library, player, inline-player, play-queue, files (rename),
+  js/features/             one module per feature: analysis, filename, download, queue, history, library, player, inline-player, hover-preview, play-queue, files (rename),
                            status, settings, installer, server-link, prefs, tabs, recovery-labels, error-report
 site_fixes/                local yt-dlp extractor plugins (git-ignored, see its README)
 tests/                     unit tests (python -m unittest discover -s tests -t .)

@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-27 (Play a short preview when hovering a Library card)
+- What: Play a silent six-second excerpt inside a video thumbnail after the mouse rests on it for half a second, and release the file as soon as it leaves. Describe the badges and the excerpt in the README.
+- Why: Let people recognize a video without opening it.
+- Next: Check it in the browser with long, short, vertical and broken files.
+
 ## APP-26 (Show duration and quality on Library thumbnails, after review)
 - What: Keep saved images and durations while older video previews wait for dimensions. Retry missing dimensions no more than once a minute while the card is visible. Test how cards display and announce badges.
 - Why: A locked file, missing tool or timeout could erase a working preview during the upgrade.
