@@ -1057,7 +1057,7 @@ test("playing controls hide after idle, and activity and pause show them", ({ mo
 });
 
 test("plain text in a card or player ends use of the search control", async () => {
-  for (const getTarget of [() => card(clip("02")), () => find("#pl-title")]) {
+  for (const getTarget of [() => card(clip("02")).querySelector(".library-kind"), () => find("#pl-title")]) {
     await enter(SITUATIONS[1]);
     getTarget().dispatch("pointerdown");
     finishFile();

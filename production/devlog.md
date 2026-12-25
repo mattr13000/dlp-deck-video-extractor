@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-25 (Cover plain card text in the player regression test)
+- What: Exercise the card's media type text and the player's title as pointer targets.
+- Why: Both presses must end use of Search so the next file can follow the video.
+- Next: Finish the remaining browser and screen-reader acceptance checks.
+
 ## APP-25 (Keep the seek bar responsive during playback)
 - What: Keep keyboard shortcuts available after using the bar, show completed seek pictures during pointer movement, and hide idle video controls in every player view.
 - Why: Seeking, queue navigation, and returning from full screen should keep working while the video changes.
