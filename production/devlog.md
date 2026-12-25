@@ -2,6 +2,11 @@
 
 Newest first. Include the ticket ID and title, What, Why and Next.
 
+## APP-25 (Keep keyboard seeking available when music opens)
+- What: Focus the audio surface when music opens or follows a video, so Left and Right seek immediately. Native audio controls still receive their own keys when focused.
+- Why: Edge did not seek when the native audio element itself had initial focus.
+- Next: Verify spoken seek time with a screen reader and confirm the scope of native overflow controls.
+
 ## APP-25 (Show a picture of the moment on the seek bar)
 - What: Add a shared video control bar with on-demand seek pictures, previous and next buttons, keyboard seeking and full-screen queue playback.
 - Why: Let people find a moment in a video while it plays and navigate the queue from the video itself.

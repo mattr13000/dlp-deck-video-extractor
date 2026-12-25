@@ -267,9 +267,11 @@ test("the focus stays on the media from a video to music, and is not taken from 
   play("19");
   assert.equal(document.activeElement.id, "pl-video");
   finishFile();
-  assert.equal(document.activeElement.id, "pl-audio");
+  assert.equal(document.activeElement.id, "pl-media");
+  assert.equal(find("#pl-audio").hidden, false);
   finishFile();
-  assert.equal(document.activeElement.id, "pl-audio");
+  assert.equal(document.activeElement.id, "pl-media");
+  assert.equal(find("#pl-audio").hidden, false);
   find("#library-search").focus();
   finishFile();
   assert.equal(find("#pl-title").textContent, clip("22"));

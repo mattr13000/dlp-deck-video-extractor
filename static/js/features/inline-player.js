@@ -414,10 +414,16 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// Leave the audio controls free to handle their own arrow keys when the user tabs into them.
+export function focusPlayback(element) {
+  const target = element.id === "pl-audio" ? $("#pl-media") : element;
+  target.focus({ preventScroll: true });
+}
+
 function updateBar() {
   const bar = $("#library-playing");
   const hide = !media || watching();
-  if (hide && bar.contains(document.activeElement)) media?.focus({ preventScroll: true });
+  if (hide && media && bar.contains(document.activeElement)) focusPlayback(media);
   bar.hidden = hide;
   if (hide) return;
   const arrow = $("#pl-media").getBoundingClientRect().top < 0 ? "↑ " : "↓ ";

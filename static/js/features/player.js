@@ -4,7 +4,7 @@ import { $, onClick } from "../core/dom.js";
 import { baseName, fileUrl, fmtTime, VIDEO_EXT } from "../core/format.js";
 import { onLangChange, t } from "../i18n/i18n.js";
 import {
-  closeInline, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
+  closeInline, focusPlayback, followInline, holdView, initInline, inlineOpen, openInline, showInlineFile,
 } from "./inline-player.js";
 import { initVideoControls, seekBy } from "./player-controls.js";
 import { visibleLibraryItems } from "./library.js";
@@ -209,7 +209,8 @@ function finishCurrent(entry) {
 }
 
 function startCurrent(message = "player_selected", ...args) {
-  const mediaFocused = document.activeElement === source?.media;
+  const focus = document.activeElement;
+  const mediaFocused = source && (focus === source.media || focus === $("#pl-media"));
   const { path, name = baseName(path) } = queue.current;
   const media = $(VIDEO_EXT.test(path) ? "#pl-video" : "#pl-audio");
   stopMedia();
@@ -223,7 +224,7 @@ function startCurrent(message = "player_selected", ...args) {
   if (inlineOpen()) showInlineFile(entry, queue.current);
   // Music has nothing to show in the full screen of a video.
   if (document.fullscreenElement === $("#pl-media") && media.id === "pl-audio") document.exitFullscreen();
-  if (mediaFocused) media.focus({ preventScroll: true });
+  if (mediaFocused) focusPlayback(source.media);
   Object.assign(media, mediaPrefs);
   const options = { signal: entry.events.signal };
   media.addEventListener("loadedmetadata", () => {
@@ -294,7 +295,7 @@ export function openPlayer(opener, selection) {
   if (library) {
     ignoreClicksUntil = performance.now() + 450;
     openInline(opener.closest(".library-card"), startCurrent);
-    source.media.focus({ preventScroll: true });
+    focusPlayback(source.media);
     return;
   }
   const panel = opener.closest('[role="tabpanel"]');
@@ -303,7 +304,7 @@ export function openPlayer(opener, selection) {
     button.dataset.play === path && button.closest("[data-job]")?.dataset.job === job
     && !button.closest("[hidden]"))), selection?.fallback ?? panel);
   startCurrent();
-  source.media.focus({ preventScroll: true });
+  focusPlayback(source.media);
 }
 
 function resetPlayer() {
